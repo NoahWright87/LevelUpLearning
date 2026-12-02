@@ -7,9 +7,9 @@ This file is the cross-chat handoff record for this repository. Keep it short an
 - **Web app, not desktop.** The 2020–2021 WinForms app was judged not worth carrying forward
   and moved to `archive/`. It gets deleted once the salvage list in `archive/README.md` is done.
 - **Look like Noah's other sites.** Same setup as noahwright.dev (`NoahWright87/NoahWrightDev2026`):
-  Next.js 15 + React 19, `@noahwright/design` (pinned), theme injected in `layout.tsx` via
-  `buildThemeCss`, same plum + burnt orange palette, ⚙️ settings menu, horizon `SceneFooter`.
-  `SettingsMenu.tsx`, `themeCss.ts`, `theme.ts` and the base/header/settings CSS in
+  Next.js 15 + React 19, `@noahwright/design` (pinned), same plum + burnt orange palette (the
+  package's defaults since 1.7.0, no overrides), ⚙️ settings menu, horizon `SceneFooter`.
+  `SettingsMenu.tsx`, `theme.ts` and the base/header/settings CSS in
   `globals.css` were copied from that repo; keep them in step with it.
 - **Vision** (from the original README): activities across subjects that track experience so
   kids "level up" school skills; multiple kids on one install. First activities: Spelling, Math.

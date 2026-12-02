@@ -53,7 +53,7 @@ every pull request.
 | `src/components/SiteShell.tsx` | Header, nav, ⚙️ settings menu, horizon footer |
 | `src/components/activity/` | Shared game page, toolbar, stats, feedback, results, clock and composition styles; start here for new games |
 | `src/lib/site.ts` | Site constants and the list of activities |
-| `src/lib/theme.ts` | Palette overrides (same as noahwright.dev) |
+| `src/lib/theme.ts` | The design package's default palette as plain colors, for the logo |
 | `src/lib/save/` | The save file: format, validation, players, localStorage store, spelling stats |
 | `src/lib/spelling/` | Quiz logic, difficulty presets, list file format, speech, storage (UI-free, tested) |
 | `src/components/spelling/` | Spelling screens: setup, quiz, results, list manager |
