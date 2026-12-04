@@ -1,6 +1,6 @@
-/* Design tokens come from @noahwright/design via the RootLayout theme injection.
-   Base rules, header layout and the ⚙️ menu mirror noahwright.dev (NoahWrightDev2026's
-   globals.css) so the sites look alike. See src/lib/theme.ts for token overrides. */
+/* Design tokens, including the orange and purple palette, are @noahwright/design's
+   defaults. Base rules, header layout and the ⚙️ menu mirror noahwright.dev
+   (NoahWrightDev2026's globals.css) so the sites look alike. */
 
 *,
 *::before,
