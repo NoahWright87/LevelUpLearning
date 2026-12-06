@@ -40,7 +40,7 @@ export const COPY = {
     /** Home page intro and the default meta description. */
     description: {
       author: "ai",
-      text: "Learning activities for kids that track your experience in each subject, so practicing spelling or math feels like leveling up a character.",
+      text: "Learning games for kids that track experience in each subject, so practicing spelling or math feels like leveling up a character.",
     },
   },
 
