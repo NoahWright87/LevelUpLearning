@@ -75,7 +75,7 @@ export default function QuizPlay({ initial, voiceURI, onFinish, onQuit, onCorrec
     if (outcome.result.correct) {
       sayCongrats(options);
       onCorrectAnswer?.(outcome.state.combo);
-    } else sayCorrection(outcome.result.expected, options);
+    } else sayCorrection(outcome.result.expected, options, outcome.result.close);
   };
 
   const advance = () => {
@@ -156,7 +156,7 @@ export default function QuizPlay({ initial, voiceURI, onFinish, onQuit, onCorrec
         <div className="spelling-feedback-slot" role="status" aria-live="polite" aria-atomic="true">
         {result ? (
           <div
-            className={`spelling-feedback spelling-feedback--${result.correct ? "right" : "wrong"}`}
+            className={`spelling-feedback spelling-feedback--${result.correct ? "right" : result.close ? "close" : "wrong"}`}
           >
             {result.correct ? (
               <>
@@ -165,7 +165,7 @@ export default function QuizPlay({ initial, voiceURI, onFinish, onQuit, onCorrec
               </>
             ) : (
               <>
-                <strong>❌ Not quite. Try again next time!</strong>
+                <strong>{result.close ? "🟡 Oh, so close!" : "❌ Not quite. Try again next time!"}</strong>
                 <span>
                   You wrote: <s>{result.given}</s>. Correct spelling: <strong>{result.expected}</strong>.
                 </span>

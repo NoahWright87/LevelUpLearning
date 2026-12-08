@@ -3,6 +3,7 @@ import { ALL_LETTERS, PRESETS, hintCount, scoreMultiplier, type DifficultySettin
 import {
   buildHint,
   fillSentence,
+  isCloseCall,
   isCorrectSpelling,
   isDone,
   nextWord,
@@ -167,5 +168,30 @@ describe("fillSentence", () => {
     expect(fillSentence("Blow out the %% on your %%.", "cake")).toBe("Blow out the cake on your cake.");
     expect(fillSentence("I like %%.", "___")).toBe("I like ___.");
     expect(fillSentence("No blank here.", "cake")).toBe("No blank here.");
+  });
+});
+
+describe("isCloseCall", () => {
+  it("counts one letter changed, added, dropped or two swapped", () => {
+    expect(isCloseCall("shoe", "shoo")).toBe(true);
+    expect(isCloseCall("shoe", "shoes")).toBe(true);
+    expect(isCloseCall("shoe", "she")).toBe(true);
+    expect(isCloseCall("friend", "freind")).toBe(true);
+    expect(isCloseCall("Isn't", " ISNT ")).toBe(true);
+  });
+
+  it("doesn't count right answers, bigger misses or very short words", () => {
+    expect(isCloseCall("shoe", "SHOE")).toBe(false);
+    expect(isCloseCall("shoe", "shuu")).toBe(false);
+    expect(isCloseCall("friend", "frend s")).toBe(false);
+    expect(isCloseCall("shoe", "")).toBe(false);
+    expect(isCloseCall("at", "it")).toBe(false);
+  });
+
+  it("marks a near miss on the answer result", () => {
+    const state = startQuiz([{ word: "shoe", sentence: "Tie your %%." }], PRESETS.intro.settings, () => 0);
+    expect(submitAnswer(state, "shoo").result.close).toBe(true);
+    expect(submitAnswer(state, "boot").result.close).toBe(false);
+    expect(submitAnswer(state, "shoe").result.close).toBe(false);
   });
 });

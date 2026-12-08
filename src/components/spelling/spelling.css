@@ -223,6 +223,12 @@
   border: 2px solid var(--danger);
 }
 
+/* One letter off: yellow instead of red. */
+.spelling-feedback--close {
+  background: color-mix(in srgb, #e0a800 16%, var(--background));
+  border: 2px solid #e0a800;
+}
+
 @media (max-width: 480px) {
   .spelling-hint { gap: 4px; }
   .spelling-hint__cell { width: 1.6rem; font-size: 1.1rem; }

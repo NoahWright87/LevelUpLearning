@@ -90,10 +90,12 @@ export function sayCongrats(options: SpeechOptions = {}): void {
 }
 
 /** "The word was cake. C, A, K, E." Spelling it out helps more than reading back the mistake. */
-export function sayCorrection(word: string, options: SpeechOptions = {}): void {
+/** Reads out the right spelling after a miss, opening with "Oh, so close!" when it was one letter off. */
+export function sayCorrection(word: string, options: SpeechOptions = {}, close = false): void {
   const letters = [...word].filter((ch) => /\p{L}/u.test(ch)).map((ch) => ch.toUpperCase());
   say(
     [
+      ...(close ? [{ text: "Oh, so close!" }] : []),
       { text: `The word was ${word}.` },
       { text: letters.join(", "), slow: true },
     ],

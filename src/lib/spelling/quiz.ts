@@ -21,7 +21,8 @@ export type WordProgress = SpellingWord & {
 /** One letter slot of the hint. `char` is null for a blank. */
 export type HintCell = { char: string | null; fixed: boolean };
 
-export type AnswerResult = { correct: boolean; expected: string; given: string };
+/** `close` marks a wrong answer that is one letter off (see `isCloseCall`). */
+export type AnswerResult = { correct: boolean; close: boolean; expected: string; given: string };
 
 export type QuizState = {
   /** Consecutive correct answers across all words; a miss resets the celebration combo. */
@@ -52,6 +53,28 @@ export function normalize(text: string): string {
 
 export function isCorrectSpelling(expected: string, given: string): boolean {
   return normalize(expected) === normalize(given);
+}
+
+/**
+ * A wrong answer that is one slip away from right: one letter added, dropped or changed, or two
+ * neighboring letters swapped ("shoo" for "shoe", "freind" for "friend"). Words under three
+ * letters never count, since one letter off is most of the word.
+ */
+export function isCloseCall(expected: string, given: string): boolean {
+  const a = [...normalize(expected)];
+  const b = [...normalize(given)];
+  if (a.length < 3 || b.length === 0 || a.join("") === b.join("")) return false;
+  if (Math.abs(a.length - b.length) > 1) return false;
+
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const rest = (x: string[], from: number) => x.slice(from).join("");
+
+  if (a.length === b.length) {
+    if (rest(a, i + 1) === rest(b, i + 1)) return true; // one letter changed
+    return a[i] === b[i + 1] && a[i + 1] === b[i] && rest(a, i + 2) === rest(b, i + 2); // swap
+  }
+  return a.length > b.length ? rest(a, i + 1) === rest(b, i) : rest(a, i) === rest(b, i + 1);
 }
 
 /** Letters are hidden or shown; anything else (apostrophes, hyphens, spaces) is always shown. */
@@ -122,7 +145,7 @@ export function submitAnswer(state: QuizState, answer: string): { state: QuizSta
   const words = state.words.map((w, i) => (i === state.current ? updated : w));
   return {
     state: { ...state, words, combo: correct ? state.combo + 1 : 0 },
-    result: { correct, expected: word.word, given },
+    result: { correct, close: !correct && isCloseCall(word.word, given), expected: word.word, given },
   };
 }
 
