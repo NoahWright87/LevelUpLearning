@@ -36,11 +36,11 @@ export interface CopyEntry {
 
 export const COPY = {
   site: {
-    tagline: { author: "ai", text: "Practice school skills and level up, RPG-style" },
+    tagline: { author: "noah", text: "Learn. Level up. Learn more. Repeat." },
     /** Home page intro and the default meta description. */
     description: {
-      author: "ai",
-      text: "Learning activities for kids that track your experience in each subject, so practicing spelling or math feels like leveling up a character.",
+      author: "noah",
+      text: "Why treat learning like a one-size-fits-all chore? Instead, learn through play and go at your own pace. Earn experience as you do increasingly difficult activities and level up your mind!",
     },
   },
 
