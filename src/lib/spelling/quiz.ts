@@ -46,9 +46,9 @@ export function shuffle<T>(items: readonly T[], rng: Rng): T[] {
   return out;
 }
 
-/** Lowercased, trimmed, with curly apostrophes straightened, for comparing answers. */
+/** Lowercased, trimmed and NFC-normalized, with curly apostrophes straightened, for comparing answers. */
 export function normalize(text: string): string {
-  return text.trim().replace(/[‘’ʼ]/g, "'").replace(/\s+/g, " ").toLowerCase();
+  return text.trim().replace(/[‘’ʼ]/g, "'").replace(/\s+/g, " ").toLowerCase().normalize("NFC");
 }
 
 export function isCorrectSpelling(expected: string, given: string): boolean {

@@ -46,6 +46,12 @@ describe("isCorrectSpelling", () => {
     expect(isCorrectSpelling("isn't", "  ISN’T ")).toBe(true);
     expect(isCorrectSpelling("cake", "kake")).toBe(false);
   });
+
+  it("accepts a combining accent but not a missing one", () => {
+    expect(isCorrectSpelling("café", "cafe\u0301")).toBe(true);
+    expect(isCorrectSpelling("cafe\u0301", "CAFÉ")).toBe(true);
+    expect(isCorrectSpelling("café", "cafe")).toBe(false);
+  });
 });
 
 describe("celebration combo", () => {
@@ -139,6 +145,13 @@ describe("quiz", () => {
   it("drops duplicate words across lists", () => {
     const state = startQuiz([...WORDS, { word: "Cake", sentence: "" }], settings(), seeded());
     expect(state.words).toHaveLength(3);
+  });
+
+  it("keeps the first spelling and sentence when the same accent is encoded two ways", () => {
+    const first = { word: "cafe\u0301", sentence: "Meet at the %%." };
+    const state = startQuiz([first, { word: "café", sentence: "" }], settings(), seeded());
+    expect(state.words).toHaveLength(1);
+    expect(state.words[0]).toMatchObject(first);
   });
 
   it("doesn't repeat a word straight away when a new round starts", () => {
