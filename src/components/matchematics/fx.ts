@@ -17,6 +17,8 @@ function layer(): HTMLElement {
     el.className = "mm-fx";
     el.setAttribute("aria-hidden", "true");
     document.body.append(el);
+    // Space kept for a scrollbar can push the layer in from the window's edge.
+    el.style.left = `${-el.getBoundingClientRect().left}px`;
   }
   return el;
 }
