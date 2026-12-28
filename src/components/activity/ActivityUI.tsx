@@ -31,13 +31,14 @@ export function ActivityToolbar({ title, onQuit, className = "" }: {
 }
 
 /** Compact game HUD; shared statistics presentation tracks NoahWright87/design#38. */
-export function ActivityBanner({ score, scoreLabel, seconds, clockLabel, onExit }: {
-  score: ReactNode; scoreLabel: string; seconds: number; clockLabel: string; onExit: () => void;
-}) {
+export function ActivityBanner({ score, scoreLabel, onExit, ...middle }: {
+  score: ReactNode; scoreLabel: string; onExit: () => void;
+} & ({ seconds: number; clockLabel: string } | { /** For games without a clock. */ center: ReactNode })) {
   return (
     <div className="activity-banner" role="group" aria-label="Round status">
       <output aria-label={scoreLabel}>{score}</output>
-      <span className="activity-clock" role="timer" aria-label={clockLabel}>{formatClock(seconds)}</span>
+      {"center" in middle ? <span>{middle.center}</span>
+        : <span className="activity-clock" role="timer" aria-label={middle.clockLabel}>{formatClock(middle.seconds)}</span>}
       <Button variant="text" size="small" style={{ padding: 0, width: 36, height: 36, minWidth: 36 }} onClick={onExit}>
         <span aria-hidden="true">X</span><span className="activity-sr-only">Exit game</span>
       </Button>

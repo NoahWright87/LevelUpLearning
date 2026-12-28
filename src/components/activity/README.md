@@ -4,7 +4,7 @@ Reuse the parts of a game screen that already have a common convention:
 
 - `ActivityPage` provides the site shell, compact footer and content width.
 - `ActivityToolbar` provides the round title and Quit action.
-- `ActivityBanner` is a compact score/clock/X alternative with accessible names. Use
+- `ActivityBanner` is a compact score/clock/X alternative with accessible names; pass `center` instead of a clock for untimed games. Use
   `ActivityPage focused` to hide site navigation/footer text while keeping the scene.
   Focused mode also uses the visible mobile viewport and gives the spare height to the scene,
   keeping its ocean on screen as browser controls expand or collapse. The temporary layout

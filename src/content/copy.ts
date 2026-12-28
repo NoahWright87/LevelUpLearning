@@ -51,6 +51,12 @@ export const COPY = {
 
   /** Activity card blurbs on the home page (and the placeholder page for unfinished ones). */
   activities: {
+    matchematics: {
+      description: {
+        author: "ai",
+        text: "Match marbles, build a formula, and chase ridiculously big numbers.",
+      },
+    },
     matching: {
       description: {
         author: "ai",
@@ -117,6 +123,40 @@ export const COPY = {
       },
     },
     playButton: { author: "ai", text: "Let’s play →" },
+  },
+
+  matchematics: {
+    metaTitle: { author: "ai", text: "Matchematics" },
+    metaDescription: {
+      author: "ai",
+      text: "Match numbered marbles, build your own scoring formula, and chase ridiculous numbers.",
+    },
+    kicker: { author: "ai", text: "MATCH MARBLES. BUILD A FORMULA. GO BIG." },
+    heading: { author: "ai", text: "Matchematics" },
+    intro: {
+      author: "ai",
+      text: "Line up marbles to fill your formula, then upgrade it between rounds until the numbers get silly.",
+    },
+    /** How to play: each rule is a bold lead-in, then the rest of the sentence. */
+    rules: {
+      match: {
+        lead: { author: "ai", text: "Swap two marbles to line up three." },
+        body: { author: "ai", text: "Drag one, or tap it and then its neighbor. Their numbers add to that color’s letter." },
+      },
+      target: {
+        lead: { author: "ai", text: "Reach the target before you run out of moves." },
+        body: { author: "ai", text: "Your formula turns the letters into your score. Moves you don’t use earn extra coins." },
+      },
+      shop: {
+        lead: { author: "ai", text: "Shop between rounds." },
+        body: { author: "ai", text: "Change the formula, change your marbles, and see how far you get." },
+      },
+    },
+    playButton: { author: "ai", text: "Let’s play →" },
+    newRunConfirm: { author: "ai", text: "Start over? The run you have going will end." },
+    shopRules: { author: "ai", text: "Upgrades work from top to bottom, so their order changes the formula." },
+    shopNoRules: { author: "ai", text: "No upgrades yet. Pick one below to change your formula." },
+    shopBag: { author: "ai", text: "These are the marbles that fill the board. Matched ones go back in the bag." },
   },
 
   progress: {

@@ -16,7 +16,7 @@ This file is the cross-chat handoff record for this repository. Keep it short an
 
 ## Current Decisions
 
-- Activities are listed in `ACTIVITIES` (`src/lib/site.ts`); Spelling, Math and Matching have real
+- Activities are listed in `ACTIVITIES` (`src/lib/site.ts`); Matchematics, Spelling, Math and Matching have real
   pages. `/[activity]` renders placeholders for future activities marked `ready: false`.
 - Hosting is Netlify via `netlify.toml` (`@netlify/plugin-nextjs`, Node 20), same as noahwright.dev.
 - `.npmrc` sets `legacy-peer-deps` because the design package declares React 18 peers
@@ -49,7 +49,7 @@ This file is the cross-chat handoff record for this repository. Keep it short an
 
 - **Decided with Noah:** everything a person has (players, results, their word lists) is one
   versioned JSON document, `src/lib/save/schema.ts` (`format: "level-up-learning.save"`,
-  `version: 3`). It lives in localStorage (`lul.save.v1`, retained for migration) and can be downloaded and uploaded on
+  `version: 5`). It lives in localStorage (`lul.save.v1`, retained for migration) and can be downloaded and uploaded on
   `/progress`. **This is the contract for the future backend/accounts**: the server should store and
   return this same shape, and the download/upload path stays for people without an account (e.g. if
   accounts become paid). Not throwaway work: change it only through `SAVE_VERSION` + `migrate`.
@@ -207,3 +207,30 @@ This file is the cross-chat handoff record for this repository. Keep it short an
   is merged; Matching #32 integrates its mobile keypad with the shared activity UI. Keep
   keypad feedback inside the answer form for short-screen grid placement, and target the
   shared statistics' `dt`/`dd` elements in compact keypad styles.
+
+## Matchematics (Dec 2026)
+
+- `/matchematics` (#45) is a roguelite match-three. Marbles add their numbers to their color's
+  letter (A–D); the player's formula turns the letters into a score; a shop sits between rounds.
+- **Decided with Noah:** for all ages, so difficulty climbs over the run (harder math unlocks in
+  the shop by round, targets grow) instead of an age setting; players needn't follow the math to
+  play. Huge scores are part of the fun, shown as `1e29`. A formula with no answer (÷ 0, 0^0)
+  "fizzles": it scores 0, says why, and recovers. Bags keep three colors of 8+ marbles, 40+ in all.
+- Rules in `src/lib/matchematics/`: `num` (numbers past 1e308, as sign + log), `formula`
+  (expression tree; rules substitute in order, once per occurrence; like terms merge), `board`,
+  `run` (rounds, bag, shop), `progress` (saving). The seed is saved, so reloading can't reroll.
+- Refills are finite draws: matched marbles go to a discard pile, reshuffled when the draw pile
+  is empty. Bots found random refills play about the same, so the bag idea stayed.
+- No color may pass half the bag, refills avoid matches after 5 chains, and a chain stops at 12
+  with a reshuffle; together these end chain reactions. Only one Power up (A^B) at a time, as two
+  make power towers no target can catch.
+- **Tune with** `npx vite-node scripts/simulate-matchematics.ts [runs] [bot]`. At launch, median
+  rounds cleared: random play 5, best swap but random shopping 8, planned builds about 29.
+- Every third round has a twist: some negatives, three fewer moves, or one color counts as 1.
+- Save version 5 adds `player.matchematics` (`run` in progress, `sessions` newest 500). A move is
+  saved before its animation. A damaged run is dropped whole; targets are worked out from the
+  round, so retuning them also affects runs in progress.
+- Not built yet from #45: special marbles, consumables, interest and discounts, a fifth color,
+  and the reduction, precision and equilibrium modes.
+- Next big game is Spellcaster (#44). Noah agreed to: emoji creatures, a separate picture-word
+  list, keyboard first with phones later, and partial spells of 2+ letters that weaken on repeats.

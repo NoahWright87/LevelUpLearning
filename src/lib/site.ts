@@ -16,6 +16,7 @@ export const SITE = {
  * placeholder from `/[activity]`; flip it once the activity has its own route under `src/app/`.
  */
 export const ACTIVITIES = [
+  { slug: "matchematics", title: "Matchematics", emoji: "🔮", description: COPY.activities.matchematics.description.text, ready: true },
   { slug: "matching", title: "Matching", emoji: "🃏", description: COPY.activities.matching.description.text, ready: true },
   {
     slug: "spelling",

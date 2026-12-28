@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { APPEAR_MS, DEFAULT_SETTINGS, FADE_MS, INTERACTIVE_MS, isCardReady, mathPairs, normalizeSettings, readDecks, selectCard, startGame, tick, validateDeck, type Card, type Game, type Pair } from "./game";
-import { emptySave, parseSaveFile, serializeSave } from "../save/schema";
+import { emptySave, parseSaveFile, SAVE_VERSION, serializeSave } from "../save/schema";
 const rng = () => 0.37;
 const SETTINGS = { ...DEFAULT_SETTINGS, spawnSeconds: 10, reductionSeconds: 3 };
 const REFILL_MS = SETTINGS.spawnSeconds * 1000;
@@ -339,7 +339,7 @@ describe("custom decks and saves", () => {
   it.each([1, 2])("migrates version %s without losing existing progress", version => {
     const old = { ...emptySave(), version, matching: undefined, players: [{ id: "p", name: "Ava", createdAt: "2026-01-01", spelling: { sessions: [] }, math: { sessions: [] } }] };
     const next = parseSaveFile(JSON.stringify(old));
-    expect(next.version).toBe(4); expect(next.matching.decks).toEqual([]);
+    expect(next.version).toBe(SAVE_VERSION); expect(next.matching.decks).toEqual([]);
     expect(next.players[0].name).toBe("Ava");
     expect(next.players[0].math.sessions).toEqual([]);
   });
