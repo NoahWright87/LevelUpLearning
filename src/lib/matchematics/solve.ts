@@ -4,7 +4,7 @@
  * sitting right in front of a group multiplies into it: 4(12 + 5) becomes 48 + 20.
  */
 import type { Color, Expr, Totals } from "./formula";
-import { add, div, mul, pow, type Num, type PowProblem } from "./num";
+import { add, compare, div, mul, pow, type Num, type PowProblem } from "./num";
 
 /** Ids are steady from step to step, so whatever survives a step can glide to its new place. */
 export type Node =
@@ -15,10 +15,11 @@ export type Node =
   | { id: string; t: "pow"; base: Node; exp: Node };
 type NumNode = Node & { t: "num" };
 
-export type OpKind = "add" | "mul" | "div" | "pow" | "melt";
+export type OpKind = "add" | "mul" | "div" | "pow" | "melt" | "vanish";
 /**
  * `parts` come together into `into`. For a melt, the first part is the number out front, the rest
- * are the terms it melts into, and `into` lists the new terms in the same order.
+ * are the terms it melts into, and `into` lists the new terms in the same order. A vanish has no
+ * `into`: its parts add nothing, so they just go.
  */
 export type Op = { kind: OpKind; parts: string[]; into: string[]; problem?: PowProblem };
 /** What's on screen, and what happens to it next. The last beat has no ops: just the answer. */
@@ -50,7 +51,43 @@ const kids = (n: Node): Node[] => n.t === "num" ? [] : n.t === "div" ? [n.top, n
 const isGroup = (parent: Node, child: Node) => parent.t === "div" || parent.t === "pow" || (parent.t === "mul" && child.t === "add");
 
 type Found = { node: Node; kind: OpKind; at: number; depth: number; rank: number };
-const RANK: Record<OpKind, number> = { pow: 1, mul: 2, div: 2, melt: 2, add: 3 };
+const RANK: Record<OpKind, number> = { pow: 1, mul: 2, div: 2, melt: 2, add: 3, vanish: 0 };
+
+/** Plainly nothing, like 0, 2 × 0 or 0², without hiding a part that has no answer. */
+function isNothing(n: Node): boolean {
+  switch (n.t) {
+    case "num": return n.value === 0;
+    case "add": return n.args.every(isNothing);
+    case "mul": return n.args.some(isNothing) && n.args.every((arg) => isNum(arg) || isNothing(arg));
+    case "div": return isNothing(n.top) && isNum(n.bottom) && n.bottom.value !== 0;
+    case "pow": return isNothing(n.base) && isNum(n.exp) && compare(n.exp.value, 0) > 0;
+  }
+}
+const idsIn = (n: Node): string[] => [n.id, ...kids(n).flatMap(idsIn)];
+
+/** Takes the nothings out of every sum, noting what went in `gone`. */
+function dropNothings(n: Node, gone: string[]): Node {
+  switch (n.t) {
+    case "num": return n;
+    case "div": return { ...n, top: dropNothings(n.top, gone), bottom: dropNothings(n.bottom, gone) };
+    case "pow": return { ...n, base: dropNothings(n.base, gone), exp: dropNothings(n.exp, gone) };
+    case "mul": return tidy({ ...n, args: n.args.map((arg) => dropNothings(arg, gone)) });
+    case "add": {
+      // A sum of nothing but nothings still needs a 0 left to show for it.
+      const some = n.args.filter((arg) => !isNothing(arg));
+      const kept = some.length ? some : [n.args.find(isNum) ?? n.args[0]];
+      n.args.filter((arg) => !kept.includes(arg)).forEach((arg) => gone.push(...idsIn(arg)));
+      return tidy({ ...n, args: kept.map((arg) => dropNothings(arg, gone)) });
+    }
+  }
+}
+
+/** A sum or product left with one part is just that part, and a sum inside a sum loses its parentheses. */
+function tidy(n: Node): Node {
+  if (n.t !== "add" && n.t !== "mul") return n;
+  const args = n.args.flatMap((arg) => (arg.t === n.t ? arg.args : [arg]));
+  return args.length === 1 ? args[0] : { ...n, args };
+}
 
 /** Every step that could be taken now, left to right. */
 function findSteps(node: Node, depth = 0): Found[] {
@@ -71,16 +108,16 @@ function findSteps(node: Node, depth = 0): Found[] {
 function solveWith(start: Node, together: boolean): Beat[] {
   let made = 0;
   const num = (value: Num): NumNode => ({ id: `s${made++}`, t: "num", value });
-  /** A sum or product left with one part is just that part, and a sum inside a sum loses its parentheses. */
-  const tidy = (n: Node): Node => {
-    if (n.t !== "add" && n.t !== "mul") return n;
-    const args = n.args.flatMap((arg) => (arg.t === n.t ? arg.args : [arg]));
-    return args.length === 1 ? args[0] : { ...n, args };
-  };
 
   const beats: Beat[] = [];
   let tree = start;
   for (;;) {
+    const gone: string[] = [];
+    const lighter = dropNothings(tree, gone);
+    if (gone.length) {
+      beats.push({ tree, ops: [{ kind: "vanish", parts: gone, into: [] }] });
+      tree = lighter;
+    }
     const found = findSteps(tree);
     if (!found.length) return [...beats, { tree, ops: [] }];
     const first = found.reduce((a, b) => (b.depth > a.depth || (b.depth === a.depth && b.rank < a.rank) ? b : a));

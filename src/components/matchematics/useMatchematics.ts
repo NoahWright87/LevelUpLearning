@@ -19,6 +19,8 @@ export type Gain = { key: string; color: Color; amount: number; cells: number[] 
 export type Playback = { tiles: Tile[]; totals: Totals; popping: number[]; gains: Gain[]; chain: number; movesLeft: number;
   /** The last score the formula worked out; it only changes once the numbers have played out. */
   score: Num;
+  /** Whether the letters are filled in with their totals, which they are while a move plays out. */
+  filled: boolean;
   /** The formula partway through being solved, or null while it just shows the totals. */
   solving: Node | null };
 
@@ -32,6 +34,7 @@ const FALL_MS = 300;
 const SOLVE_MS = 2400;
 const STEP_MS = 420;
 const FASTEST_STEP_MS = 170;
+const VANISH_MS = 180;
 const SETTLE_MS = 120;
 const SLAM_MS = 420;
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
@@ -39,7 +42,7 @@ const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 let generation = 0;
 const freshTiles = (board: readonly number[]): Tile[] => board.map((id) => ({ key: `${id}-${++generation}`, id }));
 const still = (run: Run): Playback => ({ tiles: freshTiles(run.play.board), totals: run.play.totals, popping: [], gains: [], chain: 0, movesLeft: run.play.movesLeft,
-  score: scoreOf(evaluate(formulaOf(run), run.play.totals)), solving: null });
+  score: scoreOf(evaluate(formulaOf(run), run.play.totals)), filled: false, solving: null });
 
 /** Playback, saving and celebrations; the rules live in lib/matchematics. */
 export function useMatchematics() {
@@ -134,7 +137,7 @@ export function useMatchematics() {
       const popped = new Set(step.cells.map((c) => tiles[c].id));
       const current = new Map(tiles.filter((t) => !popped.has(t.id)).map((t) => [t.id, t]));
       tiles = step.board.map((id) => current.get(id) ?? { key: `${id}-${++generation}`, id });
-      const landed = (now = { ...now, tiles, totals: step.totals, popping: [] });
+      const landed = (now = { ...now, tiles, totals: step.totals, filled: true, popping: [] });
       if (root.current) {
         fx.glide(root.current, () => flushSync(() => setView(landed)));
         fx.landInFormula(root.current, step.gains.map((g) => g.color));
@@ -185,7 +188,7 @@ export function useMatchematics() {
         break;
       }
       // Melting has further to go, so it gets longer to be followed.
-      const ms = Math.max(FASTEST_STEP_MS, Math.min(STEP_MS, SOLVE_MS / beats.length) * 0.95 ** i) * (ops.some((op) => op.kind === "melt" || op.kind === "pow") ? 1.6 : 1);
+      const ms = ops[0].kind === "vanish" ? VANISH_MS : Math.max(FASTEST_STEP_MS, Math.min(STEP_MS, SOLVE_MS / beats.length) * 0.95 ** i) * (ops.some((op) => op.kind === "melt" || op.kind === "pow") ? 1.6 : 1);
       ops.forEach((op) => fx.collide(stage, op, ms));
       await pause(ms);
       if (over()) break;
@@ -196,12 +199,12 @@ export function useMatchematics() {
       }
       draw(beats[i + 1].tree);
       ops.forEach((op) => fx.burst(stage, op, force * ((i + 1) / beats.length)));
-      await pause(SETTLE_MS);
+      if (ops[0].kind !== "vanish") await pause(SETTLE_MS);
     }
     skip.current = null;
     if (stopped()) return;
     const better = compare(score, now.score) > 0;
-    flushSync(() => setView({ ...now, solving: null, score }));
+    flushSync(() => setView({ ...now, solving: null, filled: false, score }));
     if (root.current && (better || won)) fx.impact(root.current, force, won);
     if (won) {
       // Overshooting the target by whole digits earns a bigger sky.

@@ -231,7 +231,8 @@ This file is the cross-chat handoff record for this repository. Keep it short an
   saved before its animation. A damaged run is dropped whole; targets are worked out from the
   round, so retuning them also affects runs in progress.
 - **The formula acts itself out** (Noah's ask: Balatro-style spectacle that shows how the math works).
-  Matched marbles fly into their letters, then the formula solves one step at a time in PEMDAS
+  Matched marbles fly into their letters, then the formula (shown once: letters
+  holding small totals between moves, numbers during one) drops its zeros and solves one step at a time in PEMDAS
   order: + and − back up and crash, × and ÷ smush tall and thin then flatten out, an exponent
   hammers its base, and a number in front of parentheses lifts over them and melts in
   (distributing). The answer slams into the score, which only changes then. `solve.ts` decides the

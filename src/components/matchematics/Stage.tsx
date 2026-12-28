@@ -1,20 +1,25 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from "react";
 import { compare, format, mul } from "@/lib/matchematics/num";
 import type { Node } from "@/lib/matchematics/solve";
 
 const SMALLEST = 9;
+const LARGEST = 34;
 const WRAP_BELOW = 15;
 
+const Letters = createContext(false);
 const isNegative = (node: Node) => node.t === "num" && compare(node.value, 0) < 0;
 /** Adding a negative reads as taking away, once it's a plain number and not a letter's total. */
 const isTakenAway = (node: Node, i: number) => i > 0 && isNegative(node) && node.t === "num" && !node.color;
 
 function Show({ node, subtract = false, alone = false }: { node: Node; subtract?: boolean; alone?: boolean }) {
+  const letters = useContext(Letters);
   const group = (inner: Node) => <span className="mm-group">(<Show node={inner} />)</span>;
   switch (node.t) {
     case "num": {
+      // Emptied back out: the letter, with a small note of what it's holding.
+      if (letters && node.color) return <span key={node.id} data-node={node.id} data-color={node.color} className={`mm-num mm-letter mm-holder mm-${node.color}`}>{node.color}<small>{format(node.value)}</small></span>;
       const negative = isNegative(node) && !alone;
       return <span key={node.id} data-node={node.id} data-color={node.color} className={`mm-num${node.color ? ` mm-letter mm-${node.color}` : ""}`}>{negative && !subtract ? `(${format(node.value)})` : format(subtract && negative ? mul(node.value, -1) : node.value)}</span>;
     }
@@ -30,7 +35,7 @@ function Show({ node, subtract = false, alone = false }: { node: Node; subtract?
 }
 
 /** Its contents on one line, as big as fits; wrapped only if that would make them tiny. */
-export function FitLine({ children, largest, className = "" }: { children: ReactNode; largest: number; className?: string }) {
+function FitLine({ children }: { children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLSpanElement>(null);
 
@@ -40,7 +45,7 @@ export function FitLine({ children, largest, className = "" }: { children: React
       if (!outer || !inner) return;
       const biggest = (wrap: "normal" | "nowrap") => {
         inner.style.whiteSpace = wrap;
-        let [low, high] = [SMALLEST, largest];
+        let [low, high] = [SMALLEST, LARGEST];
         while (low < high) {
           const size = Math.ceil((low + high) / 2);
           inner.style.fontSize = `${size}px`;
@@ -56,12 +61,12 @@ export function FitLine({ children, largest, className = "" }: { children: React
     const observer = new ResizeObserver(fit);
     observer.observe(box.current!);
     return () => observer.disconnect();
-  }, [children, largest]);
+  }, [children]);
 
-  return <div ref={box} className={`mm-fit ${className}`}><span ref={line} className="mm-fit__line">{children}</span></div>;
+  return <div ref={box} className="mm-fit"><span ref={line} className="mm-fit__line">{children}</span></div>;
 }
 
-/** The filled-in formula. `fx.ts` finds the numbers in here by `data-node`. */
-export default function Stage({ tree }: { tree: Node }) {
-  return <div className="mm-stage" data-stage aria-hidden="true"><FitLine largest={34}><Show node={tree} alone /></FitLine></div>;
+/** The formula, in letters or filled in. `fx.ts` finds the numbers in here by `data-node`. */
+export default function Stage({ tree, letters }: { tree: Node; letters: boolean }) {
+  return <div className="mm-stage" data-stage aria-hidden="true"><Letters.Provider value={letters}><FitLine><Show node={tree} alone /></FitLine></Letters.Provider></div>;
 }

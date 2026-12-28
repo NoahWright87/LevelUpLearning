@@ -50,6 +50,17 @@ describe("solving step by step", () => {
     expect(steps(power(D, sum(A, D)), T)).toEqual(["2^(3 + 2)", "2^5", "32"]);
   });
 
+  it("drops zeros together instead of adding them one by one", () => {
+    expect(steps(BASE_FORMULA, { A: 0, B: 12, C: 0, D: 0 })).toEqual(["0 + 12 + 0 + 0", "12"]);
+    expect(solve(BASE_FORMULA, { A: 0, B: 12, C: 0, D: 0 })[0].ops).toMatchObject([{ kind: "vanish", into: [] }]);
+    // Whole terms that come to nothing go too, and a lone survivor loses its parentheses.
+    expect(steps(sum(A, product(n(2), B), power(C, n(2)), product(n(4), sum(C, D))), { A: 3, B: 0, C: 0, D: 5 }))
+      .toEqual(["3 + 2 × 0 + 0^2 + 4 × (0 + 5)", "3 + 4 × 5", "3 + 20", "23"]);
+    expect(steps(BASE_FORMULA, { A: 0, B: 0, C: 0, D: 0 })).toEqual(["0 + 0 + 0 + 0", "0"]);
+    // Numbers that cancel out still get to show it.
+    expect(steps(sum(A, B, C), { A: 5, B: -5, C: 4, D: 0 })).toEqual(["5 + −5 + 4", "0 + 4", "4"]);
+  });
+
   it("stops where there's no answer", () => {
     const beats = solve(sum(A, over(B, C)), { ...T, C: 0 });
     expect(beats.at(-1)!.ops).toMatchObject([{ kind: "div", problem: "divide-by-zero" }]);

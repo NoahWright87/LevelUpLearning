@@ -128,8 +128,13 @@ export function collide(root: HTMLElement, op: Op, ms: number) {
   if (calm() || !parts.length) return;
   const spots = parts.map((el) => middle(el.getBoundingClientRect()));
   const timing: KeyframeAnimationOptions = { duration: ms, fill: "forwards" };
-  for (const id of op.parts.slice(1)) {
+  for (const id of op.kind === "vanish" ? op.parts : op.parts.slice(1)) {
     root.querySelector(`[data-op="${id}"]`)?.animate([{ opacity: 1, transform: "scale(1.3)" }, { opacity: 0, transform: "scale(0)" }], { duration: ms * 0.6, fill: "forwards" });
+  }
+
+  if (op.kind === "vanish") {
+    parts.forEach((el) => el.animate([{ transform: "none", opacity: 1 }, { transform: "translateY(-6px) scale(0)", opacity: 0 }], { ...timing, easing: "ease-in" }));
+    return;
   }
 
   if (op.problem) {

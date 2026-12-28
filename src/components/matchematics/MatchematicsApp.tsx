@@ -15,7 +15,7 @@ import Board from "./Board";
 import { fillIn } from "@/lib/matchematics/solve";
 import { COLOR_NAMES, Formula } from "./Formula";
 import Shop from "./Shop";
-import Stage, { FitLine } from "./Stage";
+import Stage from "./Stage";
 import { useMatchematics, type Playback } from "./useMatchematics";
 import "./matchematics.css";
 
@@ -84,11 +84,8 @@ function Play({ root, run, view, busy, ending, onSwap, onSkip, onMoveOn, onQuit 
             <div style={{ transform: `scaleX(${full})` }} />
           </div>
         </div>
-        <div className="mm-math">
-          <FitLine largest={17}><Formula expr={expr} /></FitLine>
-        </div>
-        <Stage tree={tree} />
-        <span className="activity-sr-only">{toText(expr, view.totals)}</span>
+        <Stage tree={tree} letters={!view.filled} />
+        <span className="activity-sr-only">{toText(expr)} = {toText(expr, view.totals)}</span>
         <div className="mm-note" ref={finish}>
           {ending ? <>
             <strong role="status">{ending === "won" ? "🎉 You did it!" : "Out of moves!"}</strong>
