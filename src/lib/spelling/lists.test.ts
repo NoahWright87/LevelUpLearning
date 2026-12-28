@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN_LISTS } from "./builtInLists";
-import { ListFileError, parseListFile, parseQuickList, serializeLists, withPlaceholder } from "./lists";
+import { ListFileError, parseListFile, parseQuickList, serializeLists, sortSpellingLists, withPlaceholder, type SpellingList } from "./lists";
 
 describe("parseListFile", () => {
   it("round-trips its own download format", () => {
@@ -56,5 +56,30 @@ describe("built-in lists", () => {
     expect(BUILT_IN_LISTS).toHaveLength(22);
     expect(BUILT_IN_LISTS.flatMap((l) => l.words)).toHaveLength(390);
     expect(BUILT_IN_LISTS.every((l) => l.words.every((w) => w.sentence.includes("%%")))).toBe(true);
+  });
+});
+
+describe("sortSpellingLists", () => {
+  const makeList = (id: string, name: string): SpellingList => ({
+    id, name, grade: 2, words: [{ word: id, sentence: "" }],
+  });
+  it("sorts names naturally, case-insensitively, without mutating the stored list order", () => {
+    const first = makeList("later", "Week 10");
+    const second = makeList("early", "week 2");
+    const third = makeList("alpha", "Apple");
+    const original = [first, second, third];
+    const sorted = sortSpellingLists(original, "name");
+    expect(sorted).toEqual([third, second, first]);
+    expect(original).toEqual([first, second, third]);
+    expect(sorted[1]).toBe(second);
+  });
+  it("keeps the original display order when requested", () => {
+    const lists = [makeList("b", "B"), makeList("a", "A")];
+    expect(sortSpellingLists(lists, "original")).toEqual(lists);
+    expect(sortSpellingLists([], "name")).toEqual([]);
+  });
+  it("preserves the order and identity of lists with equal names", () => {
+    const lists = [makeList("one", "Same"), makeList("two", "same")];
+    expect(sortSpellingLists(lists, "name")).toEqual(lists);
   });
 });

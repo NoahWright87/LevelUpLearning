@@ -23,6 +23,21 @@ export type SpellingList = {
   words: SpellingWord[];
 };
 
+export type SpellingListSortOrder = "original" | "name";
+
+/** Sort the display only, leaving list IDs, words, and the saved order alone. */
+export function sortSpellingLists(
+  lists: readonly SpellingList[],
+  order: SpellingListSortOrder,
+): SpellingList[] {
+  const result = [...lists];
+  if (order === "name") {
+    const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+    result.sort((a, b) => collator.compare(a.name, b.name));
+  }
+  return result;
+}
+
 export type SpellingListFile = {
   format: typeof LIST_FILE_FORMAT;
   version: number;
