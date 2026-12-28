@@ -4,8 +4,8 @@
 .mm-C { --mm: #1c7c4c; --mm-ink: #fff; }
 .mm-D { --mm: #f2b62f; --mm-ink: #33200a; }
 
-.mm-play { --mm-board: max(204px, min(100vw - 24px, var(--activity-viewport-height, 100dvh) - 350px, 460px)); display: grid; justify-items: center; gap: 8px; }
-.mm-panel { width: 100%; display: grid; gap: 6px; }
+.mm-play { --mm-stage: clamp(56px, 12svh, 104px); --mm-board: max(204px, min(100vw - 24px, var(--activity-viewport-height, 100dvh) - 304px - var(--mm-stage), 460px)); display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; }
+.mm-panel { width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .mm-moves { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
 .mm-moves--low { color: var(--danger); }
 
@@ -21,13 +21,25 @@
 .mm-fraction { display: inline-grid; vertical-align: middle; text-align: center; font-size: .85em; }
 .mm-fraction > span:first-child { padding: 0 4px 1px; border-bottom: 2px solid currentColor; }
 .mm-fraction > span:last-child { padding: 1px 4px 0; }
-/* Long formulas scroll here instead of pushing the board off the screen. */
-.mm-math { height: 58px; overflow: auto; text-align: center; font-size: .92rem; line-height: 1.6; }
+.mm-math { height: 34px; line-height: 1.4; }
+/* A box whose one line of contents is sized to fit it (see Stage.tsx). */
+.mm-fit { width: 100%; height: 100%; display: grid; grid-template-columns: minmax(0, max-content); justify-content: center; place-items: center; text-align: center; }
+.mm-fit__line { line-height: 1.45; }
 
-.mm-totals { display: flex; justify-content: center; gap: 6px 16px; margin: 0; font-variant-numeric: tabular-nums; }
-.mm-total { display: flex; align-items: center; gap: 6px; font-weight: 700; }
-.mm-total dd { margin: 0; min-width: 2ch; }
-.mm-total--up { animation: mm-bump .35s ease-out; }
+/* The filled-in formula, where the numbers act themselves out (see fx.ts). */
+.mm-stage { height: var(--mm-stage); font-weight: 800; font-variant-numeric: tabular-nums; }
+.mm-num { position: relative; display: inline-block; white-space: nowrap; }
+/* A power stays on the same line as what it raises. */
+.mm-power { white-space: nowrap; }
+.mm-op { display: inline-block; white-space: pre; color: color-mix(in srgb, var(--foreground) 70%, var(--background)); }
+.mm-stage .mm-num:not(.mm-letter) { color: var(--primary); }
+.mm-stage sup { font-size: .62em; vertical-align: super; line-height: 1; }
+.mm-skip { opacity: .7; }
+.mm-fx { position: fixed; inset: 0; z-index: 1000; overflow: hidden; pointer-events: none; }
+.mm-fx > * { position: absolute; top: 0; left: 0; }
+.mm-spark { width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; }
+.mm-ring { width: 40px; height: 40px; margin: -20px 0 0 -20px; border: 3px solid; border-radius: 50%; }
+
 .mm-note { min-height: 36px; display: flex; align-items: center; justify-content: center; gap: 12px; text-align: center; font-size: .9rem; }
 .mm-chain { display: inline-block; font-size: 1.15rem; color: var(--primary); animation: mm-bump .3s ease-out; }
 @keyframes mm-bump { 40% { transform: scale(1.25); } }
@@ -56,6 +68,7 @@
 .mm-preview { position: absolute; top: -4px; right: -4px; z-index: 1; padding: 0 5px; border-radius: 8px; background: var(--foreground); color: var(--background); font-size: .75rem; font-weight: 700; }
 .mm-tile--option { z-index: 3; }
 .mm-tile--popping { z-index: 1; }
+/* Matched marbles fly off as copies in the effects layer; this is what shows if they can't. */
 .mm-tile--popping .mm-marble { animation: mm-pop .38s ease-in both; }
 @keyframes mm-pop { 35% { transform: scale(1.18); filter: brightness(1.3); } to { transform: scale(0); opacity: 0; } }
 .mm-tile--refused .mm-marble { animation: mm-no .32s ease; }
@@ -87,12 +100,12 @@ button.mm-bag__pick { cursor: pointer; }
 
 /* Phones on their side: board beside the numbers. */
 @media (max-height: 520px) and (min-width: 560px) {
-  .mm-play { --mm-board: max(204px, var(--activity-viewport-height, 100dvh) - 116px); grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; }
+  .mm-play { --mm-stage: 84px; --mm-board: max(204px, var(--activity-viewport-height, 100dvh) - 116px); grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; }
   .mm-bar { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mm-tile { transition: none; }
-  .mm-tile .mm-marble, .mm-total--up, .mm-chain { animation: none; }
+  .mm-tile .mm-marble, .mm-chain { animation: none; }
   .mm-tile--popping .mm-marble { opacity: .35; }
   .mm-tile--hint .mm-marble { outline: 3px dotted var(--foreground); }
   .mm-gain { animation: none; }

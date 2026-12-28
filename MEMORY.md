@@ -230,6 +230,14 @@ This file is the cross-chat handoff record for this repository. Keep it short an
 - Save version 5 adds `player.matchematics` (`run` in progress, `sessions` newest 500). A move is
   saved before its animation. A damaged run is dropped whole; targets are worked out from the
   round, so retuning them also affects runs in progress.
+- **The formula acts itself out** (Noah's ask: Balatro-style spectacle that shows how the math works).
+  Matched marbles fly into their letters, then the formula solves one step at a time in PEMDAS
+  order: + and − back up and crash, × and ÷ smush tall and thin then flatten out, an exponent
+  hammers its base, and a number in front of parentheses lifts over them and melts in
+  (distributing). The answer slams into the score, which only changes then. `solve.ts` decides the
+  steps (tested against the real score); `fx.ts` animates what React drew, finding numbers by
+  `data-node`. Formulas over nine steps do all the steps of one kind together. Pacing constants
+  are at the top of `useMatchematics.ts`; a tap skips, and reduced motion shows the steps without movement.
 - Not built yet from #45: special marbles, consumables, interest and discounts, a fifth color,
   and the reduction, precision and equilibrium modes.
 - Next big game is Spellcaster (#44). Noah agreed to: emoji creatures, a separate picture-word

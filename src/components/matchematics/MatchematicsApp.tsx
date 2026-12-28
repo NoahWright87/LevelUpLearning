@@ -1,19 +1,21 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
 import NextLink from "next/link";
 import { Button, Heading, Link, Text } from "@noahwright/design";
 import { ActivityBanner, ActivityPage, ActivityResults, ActivityStats } from "@/components/activity/ActivityUI";
 import PlayerPicker from "@/components/PlayerPicker";
 import { useSave } from "@/components/useSave";
 import { COPY } from "@/content/copy";
-import { BASE_FORMULA, COLORS, evaluate, scoreOf } from "@/lib/matchematics/formula";
+import { BASE_FORMULA, buildFormula, evaluate, scoreOf, toText } from "@/lib/matchematics/formula";
 import { format, type PowProblem } from "@/lib/matchematics/num";
 import { matchematicsTotals } from "@/lib/matchematics/progress";
 import { formulaOf, progressTo, roundsCleared, type Run, type Twist } from "@/lib/matchematics/run";
 import Board from "./Board";
-import { COLOR_NAMES, Formula, Letter } from "./Formula";
+import { fillIn } from "@/lib/matchematics/solve";
+import { COLOR_NAMES, Formula } from "./Formula";
 import Shop from "./Shop";
+import Stage, { FitLine } from "./Stage";
 import { useMatchematics, type Playback } from "./useMatchematics";
 import "./matchematics.css";
 
@@ -56,45 +58,43 @@ function Setup({ onOpen }: { onOpen: (run: Run | null) => void }) {
   );
 }
 
-function Play({ run, view, busy, ending, onSwap, onMoveOn, onQuit }: {
+function Play({ root, run, view, busy, ending, onSwap, onSkip, onMoveOn, onQuit }: {
+  root: RefObject<HTMLDivElement | null>; onSkip: () => void;
   run: Run; view: Playback; busy: boolean; ending: "won" | "lost" | null;
   onSwap: (from: number, to: number) => boolean; onMoveOn: () => void; onQuit: () => void;
 }) {
-  const expr = formulaOf(run);
+  const expr = useMemo(() => buildFormula(run.rules), [run.rules]);
   const result = evaluate(expr, view.totals);
-  const score = scoreOf(result);
+  const { score } = view;
+  const tree = useMemo(() => view.solving ?? fillIn(expr, view.totals), [expr, view.solving, view.totals]);
   const { target, twist } = run.play;
   const full = progressTo(score, target);
   const finish = useRef<HTMLDivElement>(null);
   useEffect(() => { if (ending) finish.current?.querySelector("button")?.focus({ preventScroll: true }); }, [ending]);
 
   return (
-    <div className="mm-play">
+    <div className="mm-play" ref={root} onClickCapture={onSkip}>
       <div className="mm-panel">
         <ActivityBanner score={`Round ${run.round}`} scoreLabel="Round" onExit={onQuit}
           center={<strong className={view.movesLeft <= 3 ? "mm-moves mm-moves--low" : "mm-moves"}>{view.movesLeft} move{view.movesLeft === 1 ? "" : "s"}</strong>} />
         <div className="mm-score">
-          <strong className="mm-score__now">{format(score)}</strong>
+          <strong className="mm-score__now" data-score>{format(score)}</strong>
           <span>of {format(target)}</span>
           <div className="mm-bar" role="progressbar" aria-label="Progress to the target" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(full * 100)}>
             <div style={{ transform: `scaleX(${full})` }} />
           </div>
         </div>
         <div className="mm-math">
-          <Formula expr={expr} />
-          <div className="mm-math__values">= <Formula expr={expr} totals={view.totals} /></div>
+          <FitLine largest={17}><Formula expr={expr} /></FitLine>
         </div>
-        <dl className="mm-totals">
-          {COLORS.map((color) => <div key={color} className={view.gains.some((g) => g.color === color) && view.popping.length ? "mm-total mm-total--up" : "mm-total"}>
-            <dt><Letter color={color} /></dt><dd>{format(view.totals[color])}</dd>
-          </div>)}
-        </dl>
+        <Stage tree={tree} />
+        <span className="activity-sr-only">{toText(expr, view.totals)}</span>
         <div className="mm-note" ref={finish}>
           {ending ? <>
             <strong role="status">{ending === "won" ? "🎉 You did it!" : "Out of moves!"}</strong>
             <Button size="small" color="primary" onClick={onMoveOn}>{ending === "won" ? "Go to the shop →" : "See how you did →"}</Button>
           </> : <span role="status">
-            {!result.ok && (view.movesLeft < run.moves || run.rules.length > 0) ? `💨 Fizzle! ${FIZZLES[result.problem]}, so this scores 0 for now.`
+            {view.solving ? <span className="mm-skip">Tap to skip</span> : !result.ok && !busy && (view.movesLeft < run.moves || run.rules.length > 0) ? `💨 Fizzle! ${FIZZLES[result.problem]}, so this scores 0 for now.`
               : busy && view.chain > 1 ? <strong key={view.chain} className="mm-chain">Chain ×{view.chain}!</strong>
               : twist ? twistText(twist) : run.round === 1 && run.movesMade === 0 ? "Swap two neighbors to line up three." : ""}
           </span>}
@@ -121,11 +121,11 @@ function Results({ run, saved, playerName, onAgain, onSetup }: { run: Run; saved
 }
 
 export default function MatchematicsApp() {
-  const { effects, run, view, ending, busy, saved, playerName, open, update, swap, quit, moveOn } = useMatchematics();
+  const { effects, root, skip, run, view, ending, busy, saved, playerName, open, update, swap, quit, moveOn } = useMatchematics();
   return (
     <ActivityPage effects={effects} focused={!!view}>
       {!run ? <Setup onOpen={open} />
-        : view ? <Play run={run} view={view} busy={busy} ending={ending} onSwap={swap} onMoveOn={moveOn} onQuit={quit} />
+        : view ? <Play root={root} onSkip={skip} run={run} view={view} busy={busy} ending={ending} onSwap={swap} onMoveOn={moveOn} onQuit={quit} />
         : run.phase === "shop" ? <Shop run={run} onChange={update} onQuit={quit} />
         : <Results run={run} saved={saved} playerName={playerName} onAgain={() => open(null)} onSetup={quit} />}
     </ActivityPage>

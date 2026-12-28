@@ -137,7 +137,7 @@ export default function Board({ run, view, locked, onSwap }: {
 
 export function Marble({ color, value }: { color: Run["bag"][number]["color"]; value: number }) {
   const text = format(value);
-  return <span className={`mm-marble mm-${color}${value < 0 ? " mm-marble--negative" : ""}${text.length > 2 ? " mm-marble--long" : ""}`}>
+  return <span data-marble={color} className={`mm-marble mm-${color}${value < 0 ? " mm-marble--negative" : ""}${text.length > 2 ? " mm-marble--long" : ""}`}>
     <span className="mm-marble__value">{text}</span><span className="mm-marble__letter" aria-hidden="true">{color}</span>
   </span>;
 }
