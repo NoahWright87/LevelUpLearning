@@ -44,19 +44,22 @@ export function castLetters(root: HTMLElement, typed: string, hits: Hit[], beate
     const box = word.getBoundingClientRect();
     [...typed].forEach((letter, i) => {
       const slot = slots[i];
-      const to = slot === null ? { x: box.left + (box.width * (i + 0.5)) / typed.length, y: box.bottom } : places[slot];
+      const wrong = slot === null && !beaten;
+      // A plural's extra letters are right too, so they land in line after the word.
+      const last = places[places.length - 1];
+      const to = slot !== null ? places[slot] : beaten ? places[i] ?? { x: last.x + 13 * (i - places.length + 1), y: last.y } : { x: box.left + (box.width * (i + 0.5)) / typed.length, y: box.bottom };
       const start = { x: from.x + (i - typed.length / 2) * 14, y: from.y - 20 };
       const delay = i * Math.min(22, 120 / typed.length);
       const flight = FLIGHT_MS - delay * 0.5;
       const side = Math.random() * 2 - 1;
       // Beaten: the letters burst out with the monster. Wrong: they bounce off and drop.
-      const end = slot === null ? { x: to.x + side * 60, y: to.y + 90 } : beaten ? { x: to.x + side * 90, y: to.y - 30 - Math.random() * 70 } : to;
+      const end = wrong ? { x: to.x + side * 60, y: to.y + 90 } : beaten ? { x: to.x + side * 90, y: to.y - 30 - Math.random() * 70 } : to;
       const total = flight + 480;
-      fly(`sc-rune${slot === null ? " sc-rune--wrong" : ""}`, letter, [
+      fly(`sc-rune${wrong ? " sc-rune--wrong" : ""}`, letter, [
         { transform: move(start, "scale(1.3)"), opacity: 0.4, easing: "cubic-bezier(.4, 0, .7, .4)" },
         { transform: move(to, "scale(1)"), opacity: 1, offset: flight / total },
-        { transform: move(to, slot === null ? "scale(.9)" : "scale(1.25)"), opacity: 1, offset: (flight + 110) / total, easing: "cubic-bezier(.2, .6, .5, 1)" },
-        { transform: move(end, slot === null || beaten ? `rotate(${side * 200}deg) scale(.6)` : "scale(1)"), opacity: 0 },
+        { transform: move(to, wrong ? "scale(.9)" : "scale(1.25)"), opacity: 1, offset: (flight + 110) / total, easing: "cubic-bezier(.2, .6, .5, 1)" },
+        { transform: move(end, wrong || beaten ? `rotate(${side * 200}deg) scale(.6)` : "scale(1)"), opacity: 0 },
       ], { duration: total, delay });
     });
   }
