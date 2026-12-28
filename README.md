@@ -26,6 +26,10 @@ This is the **web app** rewrite. The original Windows desktop app (2020–2021) 
   letters in your formula, reach the target, then shop for formula upgrades and better marbles.
   Runs save as you go and pick up where you left off; finished runs appear on `/progress`.
 
+- **Spellcaster** (`/spellcaster`): a typing and spelling defense game. Type a monster's word to
+  beat it, a piece of it to slow it, or its plural to clear a crowd. Words go from single letters
+  to pictures with nothing written, at the learner's own level and typing speed.
+
 ## Stack
 
 - [Next.js](https://nextjs.org/) 15 (App Router), React 19, TypeScript
@@ -53,7 +57,7 @@ every pull request.
 
 | Path | What |
 | --- | --- |
-| `src/app/` | Routes: `/`, `/matchematics`, `/matching`, `/math`, `/spelling`, `/spelling/lists`, `/progress`, and `/[activity]` placeholders for unbuilt activities |
+| `src/app/` | Routes: `/`, `/spellcaster`, `/matchematics`, `/matching`, `/math`, `/spelling`, `/spelling/lists`, `/progress`, and `/[activity]` placeholders for unbuilt activities |
 | `src/components/SiteShell.tsx` | Header, nav, ⚙️ settings menu, horizon footer |
 | `src/components/activity/` | Shared game page, toolbar, stats, feedback, results, clock and composition styles; start here for new games |
 | `src/lib/site.ts` | Site constants and the list of activities |
@@ -68,5 +72,8 @@ every pull request.
 | `src/lib/matchematics/` | Matchematics rules: big numbers, formula, board, runs and shop, saving (UI-free, tested) |
 | `src/components/matchematics/` | Matchematics board, formula, shop and playback |
 | `scripts/simulate-matchematics.ts` | Bots that play Matchematics, for checking balance |
+| `src/lib/spellcaster/` | Spellcaster rules: words and pictures, matching typed spells, waves, what the learner knows, saving (UI-free, tested) |
+| `src/components/spellcaster/` | Spellcaster battlefield, setup, results and effects |
+| `scripts/simulate-spellcaster.ts` | Bots that play Spellcaster, for checking balance |
 | `src/data/spellingLists.json` | Built-in word lists |
 | `archive/` | The retired desktop app; see its README |

@@ -1,6 +1,6 @@
 /** The match-three grid. Cells are numbered left to right, top to bottom, and hold marble ids. */
 import type { Color } from "./formula";
-import type { Rng } from "./rng";
+import type { Rng } from "../activity/rng";
 
 export const SIZE = 6;
 export const CELLS = SIZE * SIZE;

@@ -241,5 +241,25 @@ This file is the cross-chat handoff record for this repository. Keep it short an
   are at the top of `useMatchematics.ts`; a tap skips, and reduced motion shows the steps without movement.
 - Not built yet from #45: special marbles, consumables, interest and discounts, a fifth color,
   and the reduction, precision and equilibrium modes.
-- Next big game is Spellcaster (#44). Noah agreed to: emoji creatures, a separate picture-word
-  list, keyboard first with phones later, and partial spells of 2+ letters that weaken on repeats.
+
+## Spellcaster (Dec 2026)
+
+- `/spellcaster` (#44) is a typing and spelling defense game. Monsters walk down to the wizard and
+  are beaten by typing their word. Noah agreed to emoji creatures, a separate picture-word list,
+  keyboard first with phones later, and partial spells of 2+ letters that weaken on repeats.
+- Rules in `src/lib/spellcaster/`: `words` (pictures, list words, plurals), `match` (near misses and
+  pieces), `learner`, `game` (`tick` for time, `cast` for spells), `progress` (saving).
+- **Spells resolve in a fixed order:** the exact word beats the closest monster; a plural beats every
+  match; a piece slows all that hold it, even alongside an exact hit; a near miss slows the
+  closest-spelled monster and keeps its right letters. Pieces are never mistakes.
+- **Skill, speed and score are separate.** `skill` picks the words and moves only on spelling;
+  `speed` (measured typing) only sets the monsters' pace, so slow typists get slower monsters, not
+  easier words. Getting overrun never counts against a word.
+- Each word goes from fully shown, to missing letters, to its picture alone; a miss brings letters
+  back. Words with no picture show themselves first, then go blank, so they're never a guess.
+- The typed letters are the spell: they fly into the word, and wrong ones bounce off (`fx.ts`).
+- **Tune with** `npx vite-node -c vitest.config.ts scripts/simulate-spellcaster.ts [learners]`. At
+  launch, slow, middling and fast typists all got games of roughly 3 to 8 minutes.
+- Save version 6 adds `player.spellcaster` (`learner`, `sessions` newest 500). Learning is saved
+  after each wave; a game itself can't be resumed.
+- Not built yet from #44: ARCHER, WALL and REPAIR, and spending points on them.

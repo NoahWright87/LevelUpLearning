@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { areNeighbors, CELLS, deal, fall, findMatches, possibleMoves } from "./board";
 import { COLORS, type Color } from "./formula";
 import { compare } from "./num";
-import { Rng } from "./rng";
+import { Rng } from "../activity/rng";
 import { bagProblem, buy, changeBag, hintMove, lookup, makeMove, MAX_RULES, moveRule, nextRound, reroll, rerollCost, sellRule, startRun, targetFor, valueOf, type Marble, type Offer, type Run } from "./run";
 
 const colorsOf = (run: Run) => { const m = lookup(run.bag); return run.play.board.map((id) => m.get(id)!.color); };

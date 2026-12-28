@@ -7,7 +7,7 @@
 import { buildFormula, COLORS, evaluate, scoreOf, type Rule, type Totals } from "../src/lib/matchematics/formula";
 import { possibleMoves } from "../src/lib/matchematics/board";
 import { compare, format, logOf, type Num } from "../src/lib/matchematics/num";
-import { Rng } from "../src/lib/matchematics/rng";
+import { Rng } from "../src/lib/activity/rng";
 import { buy, formulaOf, lookup, makeMove, MAX_RULES, nextRound, picksFor, roundsCleared, sellRule, startRun, targetFor, valueOf, type Marble, type Run } from "../src/lib/matchematics/run";
 
 type Bot = "casual" | "steady" | "planner";

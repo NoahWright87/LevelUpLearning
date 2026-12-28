@@ -20,6 +20,8 @@ import { listBests, totals, trickyWords } from "@/lib/save/spellingProgress";
 import { replaceSave, updateSave } from "@/lib/save/store";
 import { matchingTotals } from "@/lib/matching/progress";
 import { mathTotals } from "@/lib/math/progress";
+import { masteredWords, trickyWords as spellsToPractice } from "@/lib/spellcaster/learner";
+import { spellcasterTotals } from "@/lib/spellcaster/progress";
 import { matchematicsTotals } from "@/lib/matchematics/progress";
 import { format } from "@/lib/matchematics/num";
 import { operationLabel } from "@/lib/math/game";
@@ -31,7 +33,7 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", tim
 const formatDate = (iso: string) => dateFormat.format(new Date(iso));
 
 function describeSave(save: SaveData): string {
-  const sessions = save.players.reduce((n, p) => n + p.spelling.sessions.length + p.math.sessions.length + p.matching.sessions.length + p.matchematics.sessions.length, 0);
+  const sessions = save.players.reduce((n, p) => n + p.spelling.sessions.length + p.math.sessions.length + p.matching.sessions.length + p.matchematics.sessions.length + p.spellcaster.sessions.length, 0);
   const players = save.players.map((p) => p.name).join(", ") || "no players";
   return `${players}; ${sessions} finished game${sessions === 1 ? "" : "s"}; ${save.spelling.lists.length} word list${save.spelling.lists.length === 1 ? "" : "s"}; ${save.matching.decks.length} matching deck${save.matching.decks.length === 1 ? "" : "s"}`;
 }
@@ -295,6 +297,30 @@ function MatchematicsProgress() {
   </>;
 }
 
+function SpellcasterProgress() {
+  const { player } = useSave();
+  if (!player) return null;
+  const { learner, sessions } = player.spellcaster;
+  const sum = spellcasterTotals(player);
+  const tricky = spellsToPractice(learner).slice(0, 12);
+  if (!sum.games) return <Text tone="muted">No games yet. <NextLink href="/spellcaster" className="progress-link">Play one →</NextLink></Text>;
+  return <>
+    <div className="progress-totals">
+      <div><strong>{masteredWords(learner)}</strong><span>words mastered</span></div>
+      <div><strong>{sum.mostWaves}</strong><span>most waves cleared</span></div>
+      <div><strong>{sum.best.toLocaleString()}</strong><span>best score</span></div>
+    </div>
+    {tricky.length > 0 && <Text>Words to practice: {tricky.join(", ")}</Text>}
+    <Heading level={3}>Recent games</Heading>
+    <div className="progress-table-wrap"><table className="progress-table">
+      <thead><tr>{["When", "Words", "Waves", "Score", "On target", "Words a minute"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+      <tbody>{[...sessions].reverse().slice(0, 10).map((s) => <tr key={s.id}>
+        <td>{formatDate(s.finishedAt)}</td><td>{s.list || "Adventure"}</td><td>{s.waves}</td><td>{s.score.toLocaleString()}</td><td>{s.accuracy}%</td><td>{s.wpm || "–"}</td>
+      </tr>)}</tbody>
+    </table></div>
+  </>;
+}
+
 function SaveDataPanel({ onNotice }: { onNotice: (n: Notice) => void }) {
   const { save } = useSave();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -404,6 +430,8 @@ export default function ProgressPage() {
           ) : null}
 
           {loaded && player ? <section className="progress-panel"><Heading level={2}>Matching: {player.name}</Heading><MatchingProgress /></section> : null}
+
+          {loaded && player ? <section className="progress-panel"><Heading level={2}>🧙 Spellcaster: {player.name}</Heading><SpellcasterProgress /></section> : null}
 
           {loaded && player ? <section className="progress-panel"><Heading level={2}>🔮 Matchematics: {player.name}</Heading><MatchematicsProgress /></section> : null}
 
