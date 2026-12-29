@@ -1,0 +1,54 @@
+/* The battlefield and its monsters; standard controls use @noahwright/design. */
+.sc-play { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.sc-hearts { letter-spacing: 1px; }
+.sc-heart--gone { filter: grayscale(1); opacity: .3; }
+.sc-times { display: inline-block; color: var(--primary); animation: sc-bump .35s ease-out; }
+@keyframes sc-bump { 40% { transform: scale(1.5); } }
+
+.sc-field { position: relative; container-type: size; height: clamp(150px, calc(var(--activity-viewport-height, 100dvh) - var(--activity-sea-height) - 228px), 640px); overflow: clip; border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 110%, color-mix(in srgb, var(--primary) 26%, transparent), transparent 55%), color-mix(in srgb, var(--secondary) 16%, var(--background)); }
+.sc-monsters { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+/* --x is a percent across, --y runs from 0 at the top to 1 at the wizard. Ticks are 50ms apart. */
+.sc-foe { --half: calc(var(--letters) * .39em + 8px); position: absolute; top: 0; left: clamp(var(--half), calc(var(--x) * 1cqw), calc(100cqw - var(--half))); font-size: 17px; transform: translate(-50%, calc(var(--y) * (100cqh - 112px))); transition: transform 60ms linear, left 60ms linear; }
+.sc-foe__body { display: grid; justify-items: center; gap: 2px; animation: sc-arrive .3s ease-out; }
+@keyframes sc-arrive { from { opacity: 0; transform: scale(.4); } }
+.sc-foe__look { font-size: 34px; line-height: 1.15; animation: sc-waddle 1s ease-in-out infinite alternate; }
+@keyframes sc-waddle { from { transform: rotate(-7deg); } to { transform: rotate(7deg) translateY(-3px); } }
+.sc-word { display: inline-flex; gap: 1px; padding: 2px 6px; border-radius: 8px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 800; line-height: 1.3; text-transform: uppercase; color: var(--foreground); background: var(--background); box-shadow: 0 1px 4px rgb(0 0 0 / .25); }
+.sc-word > span { min-width: .66em; text-align: center; border-bottom: 2px solid transparent; }
+.sc-word > .sc-blank { border-bottom-color: color-mix(in srgb, var(--foreground) 55%, transparent); }
+.sc-word > .sc-aimed { color: var(--primary); }
+.sc-foe--slow .sc-foe__look { animation-duration: 4s; }
+.sc-foe--slow .sc-foe__body::after { content: "❄️"; position: absolute; top: 0; right: 0; font-size: 15px; }
+.sc-foe--bonus .sc-word { background: var(--warning); color: #33200a; }
+.sc-foe--bonus .sc-foe__look { filter: drop-shadow(0 0 7px var(--warning)); }
+
+/* Exits. A beaten monster waits for the letters to land first (FLIGHT_MS in fx.ts). */
+.sc-foe--beaten .sc-foe__body { animation: sc-poof .45s .32s ease-in both; }
+@keyframes sc-poof { 25% { transform: scale(1.35); filter: brightness(1.6); } 100% { transform: scale(0) rotate(200deg); opacity: 0; } }
+.sc-foe--through .sc-foe__body { animation: sc-through .5s ease-in both; }
+@keyframes sc-through { to { transform: translateY(50px) scale(1.5); opacity: 0; } }
+.sc-foe--away .sc-foe__body { animation: sc-through .3s ease-in both; }
+.sc-points { position: absolute; left: 50%; top: 20px; color: var(--primary); font-size: 1.15rem; text-shadow: 0 0 4px var(--background), 0 0 4px var(--background); opacity: 0; animation: sc-points .5s .3s ease-out; }
+@keyframes sc-points { from { opacity: 1; transform: translate(-50%, 0); } 70% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -34px); } }
+
+.sc-wizard { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); font-size: 40px; line-height: 1.15; z-index: 101; }
+.sc-sign, .sc-paused { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; font-size: 1.6rem; pointer-events: none; }
+.sc-sign strong { animation: sc-sign 1.9s ease-out both; }
+@keyframes sc-sign { 0% { opacity: 0; transform: scale(.5); } 15%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.sc-paused { z-index: 102; pointer-events: auto; background: color-mix(in srgb, var(--background) 88%, transparent); }
+.sc-note { min-height: 24px; text-align: center; font-weight: 600; }
+.sc-spell { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+.sc-spell input { font-size: 1.2rem; font-weight: 700; text-transform: uppercase; text-align: center; }
+
+.sc-fx { position: fixed; inset: 0; z-index: 1000; overflow: hidden; pointer-events: none; }
+.sc-fx > * { position: absolute; top: 0; left: 0; }
+.sc-rune { font: 800 19px/1.3 ui-monospace, SFMono-Regular, Consolas, monospace; text-transform: uppercase; color: var(--primary); text-shadow: 0 0 6px var(--warning), 0 0 2px var(--background); }
+.sc-rune--wrong { color: var(--danger); text-shadow: none; }
+.sc-puff { font-size: 28px; }
+@media (prefers-reduced-motion: reduce) {
+  .sc-foe__look, .sc-foe .sc-foe__body, .sc-times, .sc-sign strong { animation: none; }
+  .sc-foe--beaten, .sc-foe--through, .sc-foe--away { visibility: hidden; }
+}
+/* The label stays for screen readers; on screen the wizard makes it obvious. */
+.sc-spell .nw-input__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -2,7 +2,7 @@
 import { areNeighbors, CELLS, deal, fall, findMatches, possibleMoves, quietPick, swapped } from "./board";
 import { buildFormula, COLORS, evaluate, levelOf, RULE_KINDS, RULES, scoreOf, type Color, type Rule, type Totals } from "./formula";
 import { add, compare, fromLog, logOf, MAX_LOG, reaches, type Num } from "./num";
-import { Rng } from "./rng";
+import { Rng } from "../activity/rng";
 
 export type Marble = { id: number; color: Color; value: number };
 /** Every third round changes something for that round only. `counting` makes one color all ones. */

@@ -51,6 +51,9 @@ export const COPY = {
 
   /** Activity card blurbs on the home page (and the placeholder page for unfinished ones). */
   activities: {
+    spellcaster: {
+      description: { author: "ai", text: "Type words to cast spells and hold off waves of monsters." },
+    },
     matchematics: {
       description: {
         author: "ai",
@@ -120,6 +123,31 @@ export const COPY = {
           author: "ai",
           text: "Keep answering quickly for bigger scores and more fireworks. Take your time whenever you need to.",
         },
+      },
+    },
+    playButton: { author: "ai", text: "Let’s play →" },
+  },
+
+  spellcaster: {
+    metaTitle: { author: "ai", text: "Spellcaster" },
+    metaDescription: { author: "ai", text: "A typing and spelling game: every word you spell is a spell, and the monsters keep coming." },
+    kicker: { author: "ai", text: "SPELL IT. CAST IT. HOLD THE LINE." },
+    heading: { author: "ai", text: "Spellcaster" },
+    intro: { author: "ai", text: "Monsters are coming, and every word you spell is a spell. Bring a keyboard." },
+    adventureOption: { author: "ai", text: "Adventure: words that grow with you" },
+    /** How to play: each rule is a bold lead-in, then the rest of the sentence. */
+    rules: {
+      word: {
+        lead: { author: "ai", text: "Type a monster’s word and press Enter." },
+        body: { author: "ai", text: "Your letters do the rest. Close counts too: it slows the monster and keeps what you got right." },
+      },
+      piece: {
+        lead: { author: "ai", text: "In trouble? Type a piece." },
+        body: { author: "ai", text: "ANT slows an ELEPHANT, and buys you time for the rest." },
+      },
+      plural: {
+        lead: { author: "ai", text: "Two of the same? Use the plural." },
+        body: { author: "ai", text: "One CAT spell stops one cat. CATS stops them all." },
       },
     },
     playButton: { author: "ai", text: "Let’s play →" },

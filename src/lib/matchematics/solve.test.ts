@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BASE_FORMULA, buildFormula, COLORS, evaluate, over, power, product, RULE_KINDS, RULES, sum, n, variable, type Rule, type Totals } from "./formula";
 import { add, compare, div, format, logOf, mul, pow, type Num } from "./num";
-import { Rng } from "./rng";
+import { Rng } from "../activity/rng";
 import { solve, type Node } from "./solve";
 
 const [A, B, C, D] = COLORS.map(variable);
