@@ -12,9 +12,10 @@ import { BUILT_IN_IDS } from "../spelling/builtInLists";
 import { parseListFile, type SpellingList } from "../spelling/lists";
 import { readDecks, normalizeSettings, type Settings, type Deck } from "../matching/game";
 import type { MathSettings } from "../math/game";
+import { readMatchematics, type MatchematicsSave } from "../matchematics/progress";
 
 export const SAVE_FORMAT = "level-up-learning.save";
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export type MatchingSession = {
   id: string; finishedAt: string; source: string; settings: Settings;
@@ -72,6 +73,8 @@ export type Player = {
   spelling: { sessions: SpellingSession[] };
   math: { sessions: MathSession[] };
   matching: { sessions: MatchingSession[] };
+  /** The run in progress, if any, and finished runs. */
+  matchematics: MatchematicsSave;
 };
 
 export type SaveData = {
@@ -159,6 +162,7 @@ function readPlayer(v: unknown, now: string): Player | null {
   const matching = isObj(v.matching) ? v.matching : {};
   const math = isObj(v.math) ? v.math : {};
   return {
+    matchematics: readMatchematics(v.matchematics, now),
     id: str(v.id) || newId(),
     name: v.name.trim(),
     createdAt: date(v.createdAt, now),
@@ -192,8 +196,9 @@ function readMathSession(v: unknown, now: string): MathSession | null {
     bestCombo: Math.min(correct, count(v.bestCombo)), seconds: count(v.seconds) };
 }
 
-/** Versions 2–4 add math history, matching decks, then per-player matching history. */
+/** Versions 2–5 add math history, matching decks, per-player matching history, then Matchematics. */
 function migrate(data: Obj): Obj {
+  if (typeof data.version !== "number" || data.version < 5) data = { ...data, players: (Array.isArray(data.players) ? data.players : []).map(p => isObj(p) ? { ...p, matchematics: { run: null, sessions: [] } } : p) };
   if (typeof data.version !== "number" || data.version < 4) data = { ...data, players: (Array.isArray(data.players) ? data.players : []).map(p => isObj(p) ? { ...p, matching: { sessions: [] } } : p) };
   if (typeof data.version !== "number" || data.version < 3) data = { ...data, matching: { decks: [] } };
   if (typeof data.version !== "number" || data.version < 2) {
@@ -268,7 +273,7 @@ export function activePlayer(save: SaveData): Player | null {
 }
 
 export function addPlayer(save: SaveData, name: string, now = new Date().toISOString()): SaveData {
-  const player: Player = { id: newId(), name: name.trim() || "Player", createdAt: now, spelling: { sessions: [] }, math: { sessions: [] }, matching: { sessions: [] } };
+  const player: Player = { id: newId(), name: name.trim() || "Player", createdAt: now, spelling: { sessions: [] }, math: { sessions: [] }, matching: { sessions: [] }, matchematics: { run: null, sessions: [] } };
   return { ...save, players: [...save.players, player], activePlayerId: player.id };
 }
 

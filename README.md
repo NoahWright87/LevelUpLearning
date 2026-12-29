@@ -22,6 +22,10 @@ This is the **web app** rewrite. The original Windows desktop app (2020–2021) 
   fractions). Create and edit custom decks for any subject; decks live in the browser save
   and travel with downloaded backups. Round results are shown at the end of each game.
 
+- **Matchematics** (`/matchematics`): a match-three roguelite. Match numbered marbles to fill the
+  letters in your formula, reach the target, then shop for formula upgrades and better marbles.
+  Runs save as you go and pick up where you left off; finished runs appear on `/progress`.
+
 ## Stack
 
 - [Next.js](https://nextjs.org/) 15 (App Router), React 19, TypeScript
@@ -49,7 +53,7 @@ every pull request.
 
 | Path | What |
 | --- | --- |
-| `src/app/` | Routes: `/`, `/matching`, `/math`, `/spelling`, `/spelling/lists`, `/progress`, and `/[activity]` placeholders for unbuilt activities |
+| `src/app/` | Routes: `/`, `/matchematics`, `/matching`, `/math`, `/spelling`, `/spelling/lists`, `/progress`, and `/[activity]` placeholders for unbuilt activities |
 | `src/components/SiteShell.tsx` | Header, nav, ⚙️ settings menu, horizon footer |
 | `src/components/activity/` | Shared game page, toolbar, stats, feedback, results, clock and composition styles; start here for new games |
 | `src/lib/site.ts` | Site constants and the list of activities |
@@ -61,5 +65,8 @@ every pull request.
 | `src/components/matching/` | Matching setup, deck editor, board, results and browser timing |
 | `src/lib/math/` | Math sprint rules, timing, scoring and session history (UI-free, tested) |
 | `src/components/math/` | Math setup, play, results and browser orchestration |
+| `src/lib/matchematics/` | Matchematics rules: big numbers, formula, board, runs and shop, saving (UI-free, tested) |
+| `src/components/matchematics/` | Matchematics board, formula, shop and playback |
+| `scripts/simulate-matchematics.ts` | Bots that play Matchematics, for checking balance |
 | `src/data/spellingLists.json` | Built-in word lists |
 | `archive/` | The retired desktop app; see its README |

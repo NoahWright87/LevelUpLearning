@@ -1,0 +1,111 @@
+/* Activity-specific board, marbles and formula; standard controls use @noahwright/design. */
+.mm-A { --mm: #c8324a; --mm-ink: #fff; }
+.mm-B { --mm: #2563c9; --mm-ink: #fff; }
+.mm-C { --mm: #1c7c4c; --mm-ink: #fff; }
+.mm-D { --mm: #f2b62f; --mm-ink: #33200a; }
+
+.mm-play { --mm-stage: clamp(68px, 13svh, 110px); --mm-board: max(204px, min(100vw - 24px, var(--activity-viewport-height, 100dvh) - 264px - var(--mm-stage), 460px)); display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; }
+.mm-panel { width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.mm-moves { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.mm-moves--low { color: var(--danger); }
+
+.mm-score { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 8px; font-variant-numeric: tabular-nums; }
+.mm-score__now { font-size: 1.75rem; line-height: 1.1; color: var(--primary); }
+.mm-bar { width: min(460px, 100vw - 24px); height: 10px; border-radius: 5px; overflow: hidden; background: color-mix(in srgb, var(--foreground) 12%, var(--background)); }
+.mm-bar > div { height: 100%; background: var(--primary); transform-origin: left; transition: transform .35s ease-out; }
+
+.mm-formula { font-weight: 600; font-variant-numeric: tabular-nums; }
+.mm-formula--large { font-size: 1.35rem; overflow-x: auto; padding-block: 4px; }
+.mm-formula sup { font-size: .72em; vertical-align: super; line-height: 1; }
+.mm-letter { display: inline-block; min-width: 1.3em; padding: 0 .28em; border-radius: .35em; text-align: center; font-weight: 700; line-height: 1.3; background: var(--mm); color: var(--mm-ink); }
+.mm-fraction { display: inline-grid; vertical-align: middle; text-align: center; font-size: .85em; }
+.mm-fraction > span:first-child { padding: 0 4px 1px; border-bottom: 2px solid currentColor; }
+.mm-fraction > span:last-child { padding: 1px 4px 0; }
+/* A box whose one line of contents is sized to fit it (see Stage.tsx). */
+.mm-fit { width: 100%; height: 100%; display: grid; grid-template-columns: minmax(0, max-content); justify-content: center; place-items: center; text-align: center; }
+.mm-fit__line { line-height: 1.45; }
+
+/* The filled-in formula, where the numbers act themselves out (see fx.ts). */
+.mm-stage { height: var(--mm-stage); font-weight: 800; font-variant-numeric: tabular-nums; }
+.mm-num { position: relative; display: inline-block; white-space: nowrap; }
+/* A power stays on the same line as what it raises. */
+.mm-power { white-space: nowrap; }
+.mm-op { display: inline-block; white-space: pre; color: color-mix(in srgb, var(--foreground) 70%, var(--background)); }
+.mm-stage .mm-num:not(.mm-letter) { color: var(--primary); }
+.mm-stage sup { font-size: .62em; vertical-align: super; line-height: 1; }
+.mm-skip { opacity: .7; }
+.mm-fx { position: fixed; inset: 0; z-index: 1000; overflow: hidden; pointer-events: none; }
+.mm-fx > * { position: absolute; top: 0; left: 0; }
+.mm-spark { width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; }
+.mm-ring { width: 40px; height: 40px; margin: -20px 0 0 -20px; border: 3px solid; border-radius: 50%; }
+
+.mm-note { min-height: 36px; display: flex; align-items: center; justify-content: center; gap: 12px; text-align: center; font-size: .9rem; }
+.mm-chain { display: inline-block; font-size: 1.15rem; color: var(--primary); animation: mm-bump .3s ease-out; }
+@keyframes mm-bump { 40% { transform: scale(1.25); } }
+
+.mm-board { --cell: calc(var(--mm-board) / 6); position: relative; width: var(--mm-board); height: var(--mm-board); border-radius: 16px; background: color-mix(in srgb, var(--secondary) 18%, var(--background)); touch-action: none; user-select: none; -webkit-user-select: none; clip-path: inset(-6px round 20px); }
+.mm-tile { position: absolute; top: 0; left: 0; width: var(--cell); height: var(--cell); padding: calc(var(--cell) * .06); border: 0; background: none; font: inherit; cursor: grab; touch-action: none; transform: translate(calc(var(--col) * 100%), calc(var(--row) * 100%)); transition: transform .26s cubic-bezier(.3, .8, .4, 1.1); }
+.mm-tile:focus { outline: none; }
+.mm-tile:focus-visible .mm-marble { outline: 3px solid var(--foreground); outline-offset: 1px; }
+.mm-marble { position: relative; display: grid; place-content: center; justify-items: center; width: 100%; height: 100%; color: var(--mm-ink); background: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--mm) 72%, #fff), var(--mm) 55%); box-shadow: inset 0 -3px 5px rgb(0 0 0 / .22); container-type: size; }
+/* A shape for each color, so color is never the only clue. */
+.mm-marble.mm-A { border-radius: 50%; }
+.mm-marble.mm-B { border-radius: 18%; }
+.mm-marble.mm-C { border-radius: 50% 50% 18% 18%; }
+.mm-marble.mm-D { border-radius: 50% 14%; }
+.mm-marble__value { font-size: 46cqh; font-weight: 800; line-height: 1; }
+.mm-marble--long .mm-marble__value { font-size: 34cqh; }
+.mm-marble__letter { font-size: 22cqh; font-weight: 700; line-height: 1.1; }
+.mm-marble--negative { background: repeating-linear-gradient(45deg, var(--mm) 0 6px, color-mix(in srgb, var(--mm) 78%, #000) 6px 12px); }
+.mm-marble--negative.mm-D { background: repeating-linear-gradient(45deg, var(--mm) 0 6px, color-mix(in srgb, var(--mm) 80%, #fff) 6px 12px); }
+
+.mm-tile .mm-marble { animation: mm-drop .28s ease-out; }
+@keyframes mm-drop { from { transform: translateY(-160%); opacity: 0; } }
+.mm-tile--picked { z-index: 2; }
+.mm-tile--picked .mm-marble { outline: 3px solid var(--foreground); scale: 1.08; }
+.mm-tile--option .mm-marble { outline: 3px dashed var(--foreground); outline-offset: -1px; }
+.mm-preview { position: absolute; top: -4px; right: -4px; z-index: 1; padding: 0 5px; border-radius: 8px; background: var(--foreground); color: var(--background); font-size: .75rem; font-weight: 700; }
+.mm-tile--option { z-index: 3; }
+.mm-tile--popping { z-index: 1; }
+/* Matched marbles fly off as copies in the effects layer; this is what shows if they can't. */
+.mm-tile--popping .mm-marble { animation: mm-pop .38s ease-in both; }
+@keyframes mm-pop { 35% { transform: scale(1.18); filter: brightness(1.3); } to { transform: scale(0); opacity: 0; } }
+.mm-tile--refused .mm-marble { animation: mm-no .32s ease; }
+@keyframes mm-no { 25%, 75% { transform: translateX(-9%); } 50% { transform: translateX(9%); } }
+.mm-tile--hint .mm-marble { animation: mm-hint 1.1s ease-in-out infinite; }
+@keyframes mm-hint { 50% { transform: scale(.86) rotate(5deg); } }
+.mm-gain { position: absolute; top: 0; left: 0; z-index: 4; width: var(--cell); height: var(--cell); display: grid; place-items: center; pointer-events: none; font-size: 1.5rem; font-weight: 800; color: var(--foreground); text-shadow: 0 0 4px var(--background), 0 0 8px var(--background), 0 0 2px var(--background); transform: translate(calc(var(--col) * 100%), calc(var(--row) * 100%)); animation: mm-fly .75s ease-in both; }
+@keyframes mm-fly { 15%, 50% { opacity: 1; } 25% { transform: translate(calc(var(--col) * 100%), calc(var(--row) * 100%)) scale(1.3); } to { opacity: 0; transform: translate(calc(var(--col) * 100%), calc(var(--row) * 100% - var(--cell) * 1.2)); } }
+
+.mm-offer { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border: 2px solid color-mix(in srgb, var(--foreground) 18%, var(--background)); border-radius: 14px; }
+/* Text brings page-sized margins; these are small cards. */
+.mm-offer p, .mm-shop p, .mm-shop h2 { margin: 0; }
+.mm-offer > button { margin-top: auto; }
+.mm-offer--sold { opacity: .55; }
+.mm-rule { font-size: 1.1rem; }
+.mm-rules { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mm-rules li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.mm-rules__do { display: flex; flex-wrap: wrap; gap: 6px; }
+.mm-sticky { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; background: var(--background); }
+/* Sits just under the site header, which is sticky too. */
+.mm-sticky--top { top: var(--mm-header, 56px); bottom: auto; font-size: 1.25rem; }
+.mm-bag { display: grid; gap: 10px; padding-top: 8px; }
+.mm-bag__row { display: flex; flex-wrap: wrap; gap: 6px; }
+.mm-bag__pick { width: 44px; height: 44px; padding: 3px; border: 0; border-radius: 12px; background: none; font: inherit; }
+button.mm-bag__pick { cursor: pointer; }
+.mm-bag__pick[aria-pressed="true"] { background: var(--foreground); }
+.mm-bag__pick:focus-visible { outline: 3px solid var(--primary); }
+.mm-details summary { cursor: pointer; font-weight: 600; }
+
+/* Phones on their side: board beside the numbers. */
+@media (max-height: 520px) and (min-width: 560px) {
+  .mm-play { --mm-stage: 84px; --mm-board: max(204px, var(--activity-viewport-height, 100dvh) - 116px); grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; }
+  .mm-bar { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mm-tile { transition: none; }
+  .mm-tile .mm-marble, .mm-chain { animation: none; }
+  .mm-tile--popping .mm-marble { opacity: .35; }
+  .mm-tile--hint .mm-marble { outline: 3px dotted var(--foreground); }
+  .mm-gain { animation: none; }
+}
