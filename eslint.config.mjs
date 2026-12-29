@@ -1,14 +1,17 @@
-import { FlatCompat } from "@eslint/eslintrc";
-import { fileURLToPath } from "url";
-import path from "path";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const compat = new FlatCompat({ baseDirectory: __dirname });
+import nextVitals from "eslint-config-next/core-web-vitals";
+import nextTs from "eslint-config-next/typescript";
 
 const eslintConfig = [
-  ...compat.extends("next/core-web-vitals", "next/typescript"),
+  ...nextVitals,
+  ...nextTs,
   {
     rules: {
+      // New React Compiler rules in eslint-config-next 16. Existing hooks in the settings
+      // menu, save, spelling, matching, Matchematics and math code trip them; kept as warnings
+      // until those are reworked, so the upgrade itself changes no behavior.
+      "react-hooks/set-state-in-effect": "warn",
+      "react-hooks/refs": "warn",
+      "react-hooks/immutability": "warn",
       // An effect's return value is its cleanup, so an expression body like
       // `useEffect(() => window.scrollTo(...))` hands React whatever that call returns. Newer
       // Chrome returns a Promise from scrollTo, which crashed the spelling quiz. Use braces.

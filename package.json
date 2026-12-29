@@ -12,19 +12,19 @@
   },
   "dependencies": {
     "@noahwright/design": "1.7.0",
-    "next": "^15.5.0",
+    "next": "^16.5.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3.3.5",
     "@netlify/plugin-nextjs": "^5.15.10",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "^15.5.0",
+    "eslint-config-next": "^16.5.3",
     "typescript": "^5",
-    "vitest": "^3.2.7"
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   }
 }
