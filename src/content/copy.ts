@@ -145,11 +145,11 @@ export const COPY = {
       },
       target: {
         lead: { author: "ai", text: "Reach the target before you run out of moves." },
-        body: { author: "ai", text: "Your formula turns the letters into your score. Moves you don’t use earn extra coins." },
+        body: { author: "ai", text: "Every move fills your formula with what you matched, then adds the answer to your score." },
       },
       shop: {
         lead: { author: "ai", text: "Shop between rounds." },
-        body: { author: "ai", text: "Change the formula, change your marbles, and see how far you get." },
+        body: { author: "ai", text: "Buy upgrades, level them up, change your marbles, and see how far you get." },
       },
     },
     playButton: { author: "ai", text: "Let’s play →" },

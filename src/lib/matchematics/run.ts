@@ -1,7 +1,7 @@
 /** A run: rounds of match-three with a shop between them. Pure functions over plain, savable data. */
 import { areNeighbors, CELLS, deal, fall, findMatches, possibleMoves, quietPick, swapped } from "./board";
-import { buildFormula, COLORS, evaluate, RULE_KINDS, RULES, scoreOf, type Color, type Rule, type Totals } from "./formula";
-import { compare, fromLog, logOf, MAX_LOG, reaches, type Num } from "./num";
+import { buildFormula, COLORS, evaluate, levelOf, RULE_KINDS, RULES, scoreOf, type Color, type Rule, type Totals } from "./formula";
+import { add, compare, fromLog, logOf, MAX_LOG, reaches, type Num } from "./num";
 import { Rng } from "./rng";
 
 export type Marble = { id: number; color: Color; value: number };
@@ -13,7 +13,10 @@ export type Play = {
   /** Marbles wait in `draw`; matched ones go to `discard`, which is shuffled back in when `draw` runs out. */
   draw: number[];
   discard: number[];
-  totals: Totals;
+  /** Every move is scored by itself and added on here. */
+  score: Num;
+  /** What the round's best move matched, for the shop to show upgrades with. */
+  bestMove: { totals: Totals; score: Num };
   movesLeft: number;
   target: Num;
   twist: Twist | null;
@@ -39,6 +42,8 @@ export type Run = {
   bag: Marble[];
   nextId: number;
   rules: Rule[];
+  /** How many rules fit; more can be bought. */
+  slots: number;
   play: Play;
   shop: Shop | null;
   /** The best score of any round, and moves made in all. */
@@ -46,33 +51,37 @@ export type Run = {
   movesMade: number;
 };
 
-export const MAX_RULES = 5;
+export const START_SLOTS = 4;
+export const MAX_SLOTS = 8;
+export const MAX_LEVEL = 999;
 export const MIN_BAG = 40;
 export const MAX_BAG = 120;
 export const MIN_COLOR = 8;
 const MIN_COLORS = 3;
 export const MAX_VALUE = 999;
-export const START_MOVES = 12;
-export const MAX_MOVES = 20;
-const HURRY = 3;
+export const START_MOVES = 20;
+export const MAX_MOVES = 30;
+const HURRY = 5;
 /** After this many chain reactions, new marbles are chosen not to match, so chains wind down. */
 const CALM_AFTER = 5;
 const STOP_AFTER = 12;
 
-/** Two Power ups can build towers (A to the B to the A) that no target could ever catch. */
-export const canAddRule = (run: Run, rule: Rule) =>
-  run.rules.length < MAX_RULES && !(rule.kind === "power" && run.rules.some((r) => r.kind === "power"));
+const sameRule = (a: Rule, b: Rule) => a.kind === b.kind && a.color === b.color && a.with === b.with;
+export const hasRule = (run: Run, rule: Rule) => run.rules.some((r) => sameRule(r, rule));
+/** A second copy isn't sold, since leveling up the first does that job without stacking exponents out of reach. */
+export const canAddRule = (run: Run, rule: Rule) => run.rules.length < run.slots && !hasRule(run, rule);
 
-const noTotals = (): Totals => ({ A: 0, B: 0, C: 0, D: 0 });
+export const noTotals = (): Totals => ({ A: 0, B: 0, C: 0, D: 0 });
 export const lookup = (bag: readonly Marble[]) => new Map(bag.map((m) => [m.id, m]));
 
 /**
- * Targets: gentle for a few rounds, then the number of digits climbs, and past round 12 or so the
- * digits themselves take off, so that even a formula full of exponents meets its match someday.
+ * Targets, as a number of digits. Fitted to what bots can score with every move (`free` in the
+ * simulator) so a round takes most of its moves. A good build gains digits at a steady rate and
+ * the target gains them faster and faster, so every run meets its match someday.
  */
 export function targetFor(round: number): Num {
   const r = round - 1;
-  const log = Math.log10(60) + 0.17 * r + 0.028 * r ** 2 + 0.0011 * r ** 3 + (r > 10 ? 10 ** (0.03 * (r - 10) ** 2) - 1 : 0);
+  const log = 2.5 + 0.13 * r + 0.026 * r ** 2 + 0.0009 * r ** 3;
   if (log >= 300) return fromLog(1, Math.min(MAX_LOG / 10, Math.round(log)));
   const exponent = Math.floor(log);
   const lead = Math.round(10 ** (log - exponent) * 10) / 10;
@@ -87,7 +96,6 @@ export function valueOf(marble: Marble, twist: Twist | null): number {
 }
 
 export const formulaOf = (run: Run) => buildFormula(run.rules);
-export const resultOf = (run: Run) => evaluate(formulaOf(run), run.play.totals);
 
 function beginRound(run: Run, round: number, rng: Rng): Run {
   let twist: Twist | null = null;
@@ -100,7 +108,7 @@ function beginRound(run: Run, round: number, rng: Rng): Run {
   const { board, rest } = deal(run.bag.map((m) => m.id), (id) => marbles.get(id)!.color, rng);
   return {
     ...run, round, phase: "play", shop: null,
-    play: { board, draw: rest, discard: [], totals: noTotals(), movesLeft: run.moves - (twist?.kind === "hurry" ? HURRY : 0), target: targetFor(round), twist },
+    play: { board, draw: rest, discard: [], score: 0, bestMove: { totals: noTotals(), score: 0 }, movesLeft: run.moves - (twist?.kind === "hurry" ? HURRY : 0), target: targetFor(round), twist },
     seed: rng.seed,
   };
 }
@@ -109,8 +117,8 @@ export function startRun(id: string, seed: number): Run {
   // Each color starts with two each of 1 to 6.
   const bag = COLORS.flatMap((color) => [1, 2, 3, 4, 5, 6, 1, 2, 3, 4, 5, 6].map((value) => ({ color, value }))).map((m, i) => ({ id: i + 1, ...m }));
   const run: Run = {
-    id, seed, round: 1, phase: "play", coins: 0, moves: START_MOVES, bag, nextId: bag.length + 1, rules: [], shop: null, best: 0, movesMade: 0,
-    play: { board: [], draw: [], discard: [], totals: noTotals(), movesLeft: 0, target: 0, twist: null },
+    id, seed, round: 1, phase: "play", coins: 0, moves: START_MOVES, bag, nextId: bag.length + 1, rules: [], slots: START_SLOTS, shop: null, best: 0, movesMade: 0,
+    play: { board: [], draw: [], discard: [], score: 0, bestMove: { totals: noTotals(), score: 0 }, movesLeft: 0, target: 0, twist: null },
   };
   return beginRound(run, 1, new Rng(seed));
 }
@@ -133,7 +141,7 @@ export function makeMove(run: Run, from: number, to: number): { run: Run; steps:
 
   let draw = [...run.play.draw];
   let discard = [...run.play.discard];
-  let totals = run.play.totals;
+  let totals = noTotals();
   const steps: Step[] = [];
   const redeal = () => {
     const fresh = deal([...board, ...draw, ...discard], colorOf, rng);
@@ -165,13 +173,15 @@ export function makeMove(run: Run, from: number, to: number): { run: Run; steps:
   }
 
   const movesLeft = run.play.movesLeft - 1;
-  const score = scoreOf(evaluate(formulaOf(run), totals));
+  const gain = scoreOf(evaluate(formulaOf(run), totals));
+  const score = add(run.play.score, gain);
+  const bestMove = run.play.bestMove.score === 0 || compare(gain, run.play.bestMove.score) > 0 ? { totals, score: gain } : run.play.bestMove;
   const won = reaches(score, run.play.target);
   if (!won && movesLeft > 0 && !possibleMoves(colorsOf(board) as Color[]).length) redeal();
 
   const next: Run = {
     ...run, seed: rng.seed, movesMade: run.movesMade + 1, best: compare(score, run.best) > 0 ? score : run.best,
-    play: { ...run.play, board, draw, discard, totals, movesLeft },
+    play: { ...run.play, board, draw, discard, score, bestMove, movesLeft },
   };
   if (won) return { run: openShop(next), steps };
   return { run: movesLeft > 0 ? next : { ...next, phase: "over" }, steps };
@@ -187,16 +197,25 @@ export const hintMove = (run: Run) => {
 // --- The shop ---
 
 const WIN_COINS = 6;
-const MAX_MOVE_COINS = 5;
+/** One coin for this many unused moves. Any richer and a good build snowballs past every target. */
+const MOVES_PER_COIN = 7;
 const RULE_OFFERS = 3;
 const ITEM_OFFERS = 3;
 export const rerollCost = (shop: Shop) => 1 + shop.rerolls;
-export const sellPrice = (rule: Rule) => Math.floor(RULES[rule.kind].cost / 2);
+/** Each level costs a little more than the last. */
+export const levelCost = (rule: Rule) => Math.ceil(RULES[rule.kind].cost / 2) + 2 * levelOf(rule);
+export const slotCost = (run: Run) => 8 + 5 * (run.slots - START_SLOTS);
+/** Half of everything spent on it. */
+export function sellPrice(rule: Rule): number {
+  let spent = RULES[rule.kind].cost;
+  for (let level = 1; level < levelOf(rule); level++) spent += levelCost({ ...rule, level });
+  return Math.floor(spent / 2);
+}
 
 function rollOffers(run: Run, rng: Rng): Offer[] {
   // Stock for the round coming up. Newly unlocked math is a little likelier, so it gets noticed.
   const round = run.round + 1;
-  const kinds = RULE_KINDS.filter((k) => RULES[k].fromRound <= round && !(k === "power" && run.rules.some((r) => r.kind === k)));
+  const kinds = RULE_KINDS.filter((k) => RULES[k].fromRound <= round);
   const inBag = COLORS.filter((c) => run.bag.some((m) => m.color === c));
   const offers: Offer[] = [];
   const seen = new Set<string>();
@@ -205,7 +224,7 @@ function rollOffers(run: Run, rng: Rng): Offer[] {
     const color = rng.pick(inBag);
     const rule: Rule = RULES[kind].pair ? { kind, color, with: rng.pick(inBag.filter((c) => c !== color)) } : { kind, color };
     const key = JSON.stringify(rule);
-    if (seen.has(key)) continue;
+    if (seen.has(key) || hasRule(run, rule)) continue;
     seen.add(key);
     offers.push({ kind: "rule", rule, cost: RULES[kind].cost, sold: false });
   }
@@ -221,7 +240,7 @@ function rollOffers(run: Run, rng: Rng): Offer[] {
 
 function openShop(run: Run): Run {
   const rng = new Rng(run.seed);
-  const earned = { win: WIN_COINS, moves: Math.min(MAX_MOVE_COINS, run.play.movesLeft) };
+  const earned = { win: WIN_COINS, moves: Math.floor(run.play.movesLeft / MOVES_PER_COIN) };
   const offers = rollOffers(run, rng);
   return { ...run, phase: "shop", coins: run.coins + earned.win + earned.moves, shop: { offers, rerolls: 0, earned }, seed: rng.seed };
 }
@@ -272,6 +291,17 @@ export function sellRule(run: Run, index: number): Run {
   const rule = run.rules[index];
   if (run.phase !== "shop" || !rule) return run;
   return { ...run, coins: run.coins + sellPrice(rule), rules: run.rules.filter((_, i) => i !== index) };
+}
+
+export function levelUp(run: Run, index: number): Run {
+  const rule = run.rules[index];
+  if (run.phase !== "shop" || !rule || levelOf(rule) >= MAX_LEVEL || run.coins < levelCost(rule)) return run;
+  return { ...run, coins: run.coins - levelCost(rule), rules: run.rules.map((r, i) => (i === index ? { ...r, level: levelOf(r) + 1 } : r)) };
+}
+
+export function buySlot(run: Run): Run {
+  if (run.phase !== "shop" || run.slots >= MAX_SLOTS || run.coins < slotCost(run)) return run;
+  return { ...run, coins: run.coins - slotCost(run), slots: run.slots + 1 };
 }
 
 export function moveRule(run: Run, index: number, by: -1 | 1): Run {

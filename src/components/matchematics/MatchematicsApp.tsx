@@ -7,8 +7,8 @@ import { ActivityBanner, ActivityPage, ActivityResults, ActivityStats } from "@/
 import PlayerPicker from "@/components/PlayerPicker";
 import { useSave } from "@/components/useSave";
 import { COPY } from "@/content/copy";
-import { BASE_FORMULA, buildFormula, evaluate, scoreOf, toText } from "@/lib/matchematics/formula";
-import { format, type PowProblem } from "@/lib/matchematics/num";
+import { BASE_FORMULA, buildFormula, toText } from "@/lib/matchematics/formula";
+import { compare, format, type PowProblem } from "@/lib/matchematics/num";
 import { matchematicsTotals } from "@/lib/matchematics/progress";
 import { formulaOf, progressTo, roundsCleared, type Run, type Twist } from "@/lib/matchematics/run";
 import Board from "./Board";
@@ -27,7 +27,7 @@ const FIZZLES: Record<PowProblem, string> = {
 
 function twistText(twist: Twist): string {
   if (twist.kind === "negatives") return "Twist: some marbles are below zero!";
-  if (twist.kind === "hurry") return "Twist: three fewer moves!";
+  if (twist.kind === "hurry") return "Twist: five fewer moves!";
   return `Twist: every ${COLOR_NAMES[twist.color].toLowerCase()} marble counts as 1!`;
 }
 
@@ -64,8 +64,7 @@ function Play({ root, run, view, busy, ending, onSwap, onSkip, onMoveOn, onQuit 
   onSwap: (from: number, to: number) => boolean; onMoveOn: () => void; onQuit: () => void;
 }) {
   const expr = useMemo(() => buildFormula(run.rules), [run.rules]);
-  const result = evaluate(expr, view.totals);
-  const { score } = view;
+  const { score, last } = view;
   const tree = useMemo(() => view.solving ?? fillIn(expr, view.totals), [expr, view.solving, view.totals]);
   const { target, twist } = run.play;
   const full = progressTo(score, target);
@@ -85,14 +84,15 @@ function Play({ root, run, view, busy, ending, onSwap, onSkip, onMoveOn, onQuit 
           </div>
         </div>
         <Stage tree={tree} letters={!view.filled} />
-        <span className="activity-sr-only">{toText(expr)} = {toText(expr, view.totals)}</span>
+        <span className="activity-sr-only">{toText(expr)}{view.filled && ` = ${toText(expr, view.totals)}`}</span>
         <div className="mm-note" ref={finish}>
           {ending ? <>
             <strong role="status">{ending === "won" ? "🎉 You did it!" : "Out of moves!"}</strong>
             <Button size="small" color="primary" onClick={onMoveOn}>{ending === "won" ? "Go to the shop →" : "See how you did →"}</Button>
           </> : <span role="status">
-            {view.solving ? <span className="mm-skip">Tap to skip</span> : !result.ok && !busy && (view.movesLeft < run.moves || run.rules.length > 0) ? `💨 Fizzle! ${FIZZLES[result.problem]}, so this scores 0 for now.`
+            {view.solving ? <span className="mm-skip">Tap to skip</span> : last && !last.ok ? `💨 Fizzle! ${FIZZLES[last.problem]}, so that move scores 0.`
               : busy && view.chain > 1 ? <strong key={view.chain} className="mm-chain">Chain ×{view.chain}!</strong>
+              : last?.ok ? <strong>{compare(last.value, 0) < 0 ? "" : "+"}{format(last.value)}</strong>
               : twist ? twistText(twist) : run.round === 1 && run.movesMade === 0 ? "Swap two neighbors to line up three." : ""}
           </span>}
         </div>
@@ -106,7 +106,7 @@ function Results({ run, saved, playerName, onAgain, onSetup }: { run: Run; saved
   const cleared = roundsCleared(run);
   return (
     <ActivityResults title={cleared ? `You cleared ${cleared} round${cleared === 1 ? "" : "s"}!` : "Good try!"}
-      description={`Round ${run.round} needed ${format(run.play.target)}, and you got to ${format(scoreOf(evaluate(formulaOf(run), run.play.totals)))}.`}
+      description={`Round ${run.round} needed ${format(run.play.target)}, and you got to ${format(run.play.score)}.`}
       onAgain={onAgain} onSetup={onSetup} setupLabel="Back to start">
       <ActivityStats items={[
         { label: "Rounds", value: cleared }, { label: "Best score", value: format(run.best) }, { label: "Moves", value: run.movesMade },

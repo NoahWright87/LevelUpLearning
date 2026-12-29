@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useSceneEffects } from "@noahwright/design";
-import { evaluate, scoreOf, type Color, type Totals } from "@/lib/matchematics/formula";
+import { evaluate, type Color, type Evaluated, type Totals } from "@/lib/matchematics/formula";
 import { compare, logOf, reaches, type Num } from "@/lib/matchematics/num";
 import { recordRun } from "@/lib/matchematics/progress";
-import { formulaOf, giveUp, makeMove, progressTo, startRun, type Run } from "@/lib/matchematics/run";
+import { formulaOf, giveUp, makeMove, noTotals, progressTo, startRun, type Run } from "@/lib/matchematics/run";
 import { solve, type Node } from "@/lib/matchematics/solve";
 import { activePlayer, ensurePlayer, newId } from "@/lib/save/schema";
 import { getSave, updateSave } from "@/lib/save/store";
@@ -17,8 +17,10 @@ export type Tile = { key: string; id: number };
 export type Gain = { key: string; color: Color; amount: number; cells: number[] };
 /** What the board shows while a move plays back; the run itself has already moved on. */
 export type Playback = { tiles: Tile[]; totals: Totals; popping: number[]; gains: Gain[]; chain: number; movesLeft: number;
-  /** The last score the formula worked out; it only changes once the numbers have played out. */
+  /** The round's score so far; a move is only added once its numbers have played out. */
   score: Num;
+  /** What the last move came to, if there's been one. */
+  last: Evaluated | null;
   /** Whether the letters are filled in with their totals, which they are while a move plays out. */
   filled: boolean;
   /** The formula partway through being solved, or null while it just shows the totals. */
@@ -41,8 +43,8 @@ const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 let generation = 0;
 const freshTiles = (board: readonly number[]): Tile[] => board.map((id) => ({ key: `${id}-${++generation}`, id }));
-const still = (run: Run): Playback => ({ tiles: freshTiles(run.play.board), totals: run.play.totals, popping: [], gains: [], chain: 0, movesLeft: run.play.movesLeft,
-  score: scoreOf(evaluate(formulaOf(run), run.play.totals)), filled: false, solving: null });
+const still = (run: Run): Playback => ({ tiles: freshTiles(run.play.board), totals: noTotals(), popping: [], gains: [], chain: 0, movesLeft: run.play.movesLeft,
+  score: run.play.score, last: null, filled: false, solving: null });
 
 /** Playback, saving and celebrations; the rules live in lib/matchematics. */
 export function useMatchematics() {
@@ -114,7 +116,7 @@ export function useMatchematics() {
     const stopped = () => session.current !== mine;
     let tiles = [...view!.tiles];
     [tiles[from], tiles[to]] = [tiles[to], tiles[from]];
-    let now: Playback = { ...view!, tiles, movesLeft: next.play.movesLeft };
+    let now: Playback = { ...view!, tiles, totals: noTotals(), last: null, movesLeft: next.play.movesLeft };
     setView(now);
     await wait(SWAP_MS);
     let chain = 0;
@@ -160,8 +162,8 @@ export function useMatchematics() {
   /** Acts out the formula with the new totals, one step at a time, ending in the score. */
   async function solveIt(next: Run, now: Playback, stopped: () => boolean) {
     const expr = formulaOf(next);
-    const score = scoreOf(evaluate(expr, now.totals));
-    const { target } = next.play;
+    const result = evaluate(expr, now.totals);
+    const { score, target } = next.play;
     const force = progressTo(score, target);
     const won = reaches(score, target);
     const beats = solve(expr, now.totals);
@@ -204,7 +206,7 @@ export function useMatchematics() {
     skip.current = null;
     if (stopped()) return;
     const better = compare(score, now.score) > 0;
-    flushSync(() => setView({ ...now, solving: null, filled: false, score }));
+    flushSync(() => setView({ ...now, solving: null, filled: false, totals: noTotals(), score, last: result }));
     if (root.current && (better || won)) fx.impact(root.current, force, won);
     if (won) {
       // Overshooting the target by whole digits earns a bigger sky.

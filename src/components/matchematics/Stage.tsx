@@ -18,8 +18,8 @@ function Show({ node, subtract = false, alone = false }: { node: Node; subtract?
   const group = (inner: Node) => <span className="mm-group">(<Show node={inner} />)</span>;
   switch (node.t) {
     case "num": {
-      // Emptied back out: the letter, with a small note of what it's holding.
-      if (letters && node.color) return <span key={node.id} data-node={node.id} data-color={node.color} className={`mm-num mm-letter mm-holder mm-${node.color}`}>{node.color}<small>{format(node.value)}</small></span>;
+      // Between moves the letters are empty, waiting for marbles.
+      if (letters && node.color) return <span key={node.id} data-node={node.id} data-color={node.color} className={`mm-num mm-letter mm-${node.color}`}>{node.color}</span>;
       const negative = isNegative(node) && !alone;
       return <span key={node.id} data-node={node.id} data-color={node.color} className={`mm-num${node.color ? ` mm-letter mm-${node.color}` : ""}`}>{negative && !subtract ? `(${format(node.value)})` : format(subtract && negative ? mul(node.value, -1) : node.value)}</span>;
     }
