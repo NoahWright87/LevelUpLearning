@@ -20,7 +20,8 @@ export type Learner = {
 export const START_SPEED = 1.5;
 export const MIN_SPEED = 0.4;
 export const MAX_SPEED = 9;
-export const MAX_SKILL = TOP_TIER + 0.99;
+/** High enough that even the hardest words end up as blanks. */
+export const MAX_SKILL = TOP_TIER + 2;
 export const newLearner = (): Learner => ({ skill: 0, speed: START_SPEED, words: [] });
 const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));
 
@@ -42,17 +43,25 @@ export function recordWord(learner: Learner, word: string, help: Help, clean: bo
 export function recordTyping(learner: Learner, letters: number, ms: number): Learner {
   if (letters < 3 || ms <= 0) return learner;
   const now = clamp((letters * 1000) / ms, MIN_SPEED, MAX_SPEED);
-  return { ...learner, speed: learner.speed * 0.85 + now * 0.15 };
+  return { ...learner, speed: learner.speed * 0.7 + now * 0.3 };
 }
 
-/** After a wave: harder words for spelling well, easier for struggling. Monsters getting past only holds it steady. */
-export function adjustSkill(learner: Learner, clean: number, messy: number, leaked: number): Learner {
-  const tries = clean + messy;
-  if (tries < 3) return learner;
-  const share = clean / tries;
-  const change = share < 0.5 ? -0.3 : leaked > 0 ? 0 : share >= 0.95 ? 0.7 : share >= 0.75 ? 0.35 : 0;
-  return { ...learner, skill: clamp(learner.skill + change, 0, MAX_SKILL) };
+/**
+ * Every spell moves the difficulty, so it settles on what each person can just about spell. A clean
+ * spell climbs, further when it was quick or on a streak; being slow only climbs less, never drops.
+ * `quick` runs from 0 to 1.
+ */
+export function climb(learner: Learner, tier: number, quick: number, streak: number, help: Help = "copied"): Learner {
+  // An easy word says less about whether harder ones are due.
+  const telling = tier < Math.floor(Math.min(learner.skill, TOP_TIER)) ? 0.5 : 1;
+  // Typing out a word in plain sight isn't spelling it, so quickness has to do the talking there.
+  const step = ({ copied: 0.02, helped: 0.05, recalled: 0.08 }[help] + 0.12 * clamp(quick, 0, 1)) * Math.min(3, 1 + 0.3 * streak) * telling;
+  return { ...learner, skill: clamp(learner.skill + step, 0, MAX_SKILL) };
 }
+
+const STEP_BACK = 0.5;
+/** A misspelling eases off a little. Nobody who has reached words goes back to single letters. */
+export const easeOff = (learner: Learner): Learner => ({ ...learner, skill: Math.max(Math.min(learner.skill, 1), learner.skill - STEP_BACK) });
 
 /** How much of a word to hide: 0 shows it all, 1 hides some, 2 hides everything. */
 export function hiding(learner: Learner, { word, tier }: Word, known = learner.words.find((w) => w.word === word)): 0 | 1 | 2 {

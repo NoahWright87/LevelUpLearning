@@ -2,7 +2,7 @@
 import { CELLS, findMatches, possibleMoves } from "./board";
 import { COLORS, RULE_KINDS, RULES, toText, type Color, type Rule } from "./formula";
 import { compare, readNum, type Num } from "./num";
-import { bagProblem, formulaOf, lookup, MAX_MOVES, MAX_RULES, MAX_VALUE, roundsCleared, START_MOVES, targetFor,
+import { bagProblem, formulaOf, lookup, MAX_LEVEL, MAX_MOVES, MAX_SLOTS, MAX_VALUE, roundsCleared, START_MOVES, START_SLOTS, targetFor,
   type Marble, type MarbleItem, type Offer, type Run, type Shop, type Twist } from "./run";
 import type { Player, SaveData } from "../save/schema";
 
@@ -64,9 +64,10 @@ function readRule(v: unknown): Rule {
   const o = need(isObj(v) && v);
   need(RULE_KINDS.includes(o.kind as never));
   const kind = o.kind as Rule["kind"];
-  if (!RULES[kind].pair) return { kind, color: color(o.color) };
+  const level = o.level === undefined ? {} : { level: int(o.level, 1, MAX_LEVEL) };
+  if (!RULES[kind].pair) return { kind, color: color(o.color), ...level };
   need(o.with !== o.color);
-  return { kind, color: color(o.color), with: color(o.with) };
+  return { kind, color: color(o.color), with: color(o.with), ...level };
 }
 
 function readItem(v: unknown): MarbleItem {
@@ -114,7 +115,8 @@ export function readRun(v: unknown): Run | null {
     const ids = new Set(bag.map((m) => m.id));
     need(ids.size === bag.length && !bagProblem(bag));
     const rules = list(o.rules).map(readRule);
-    need(rules.length <= MAX_RULES && rules.filter((r) => r.kind === "power").length <= 1);
+    const slots = int(o.slots, START_SLOTS, MAX_SLOTS);
+    need(rules.length <= slots && new Set(rules.map((r) => `${r.kind}${r.color}${r.with}`)).size === rules.length);
 
     const [board, draw, discard] = [p.board, p.draw, p.discard].map((pile) => list(pile) as number[]);
     if (phase === "play") {
@@ -125,16 +127,18 @@ export function readRun(v: unknown): Run | null {
       const colors = board.map((id) => marbles.get(id)!.color);
       need(!findMatches(colors).length && possibleMoves(colors).length > 0);
     }
-    const totals = need(isObj(p.totals) && p.totals);
+    const bestMove = need(isObj(p.bestMove) && p.bestMove);
+    const totals = need(isObj(bestMove.totals) && bestMove.totals);
+    const num = (v: unknown): Num => { const read = readNum(v); need(read !== null); return read!; };
     const total = (c: Color) => int(totals[c], -1e12, 1e12);
     const round = int(o.round, 1, 1000);
     return {
       id: o.id as string, seed: int(o.seed, -(2 ** 31), 2 ** 32), round, phase, coins: int(o.coins, 0, 1e9),
-      moves: int(o.moves, START_MOVES, MAX_MOVES), bag, nextId: bag.reduce((most, m) => Math.max(most, m.id), 0) + 1, rules,
+      moves: int(o.moves, START_MOVES, MAX_MOVES), bag, nextId: bag.reduce((most, m) => Math.max(most, m.id), 0) + 1, rules, slots,
       play: {
         // The shop has no use for the last round's board, and the bag may have changed since.
         ...(phase === "play" ? { board, draw, discard } : { board: [], draw: [], discard: [] }),
-        totals: { A: total("A"), B: total("B"), C: total("C"), D: total("D") },
+        score: num(p.score), bestMove: { totals: { A: total("A"), B: total("B"), C: total("C"), D: total("D") }, score: num(bestMove.score) },
         movesLeft: int(p.movesLeft, phase === "play" ? 1 : 0, MAX_MOVES), target: targetFor(round), twist: readTwist(p.twist, ids),
       },
       shop: phase === "shop" ? readShop(o.shop) : null,

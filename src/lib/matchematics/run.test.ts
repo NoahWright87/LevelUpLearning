@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { areNeighbors, CELLS, deal, fall, findMatches, possibleMoves } from "./board";
-import { COLORS, type Color } from "./formula";
-import { compare } from "./num";
+import { COLORS, evaluate, scoreOf, type Color } from "./formula";
+import { add, compare } from "./num";
 import { Rng } from "../activity/rng";
-import { bagProblem, buy, changeBag, hintMove, lookup, makeMove, MAX_RULES, moveRule, nextRound, reroll, rerollCost, sellRule, startRun, targetFor, valueOf, type Marble, type Offer, type Run } from "./run";
+import { bagProblem, buy, buySlot, changeBag, hintMove, formulaOf, lookup, makeMove, levelCost, levelUp, moveRule, nextRound, reroll, rerollCost, sellPrice, sellRule, slotCost, START_SLOTS, startRun, targetFor, valueOf, type Marble, type Offer, type Run } from "./run";
 
 const colorsOf = (run: Run) => { const m = lookup(run.bag); return run.play.board.map((id) => m.get(id)!.color); };
 const sorted = (ids: number[]) => [...ids].sort((a, b) => a - b);
@@ -65,8 +65,11 @@ describe("moves", () => {
       expect(findMatches(colorsOf(next))).toEqual([]);
       for (const color of COLORS) {
         const gained = steps.flatMap((s) => (s.kind === "match" ? s.gains : [])).filter((g) => g.color === color).reduce((t, g) => t + g.amount, 0);
-        expect(next.play.totals[color]).toBe(before.play.totals[color] + gained);
+        expect(steps.findLast((s) => s.kind === "match")!.totals[color]).toBe(gained);
       }
+      // Each move is scored alone, then added on.
+      const { totals } = steps.findLast((s) => s.kind === "match")!;
+      expect(next.play.score).toEqual(add(before.play.score, scoreOf(evaluate(formulaOf(run), totals))));
       if (next.phase === "play") expect(possibleMoves(colorsOf(next)).length).toBeGreaterThan(0);
       run = next;
     }
@@ -93,7 +96,7 @@ describe("moves", () => {
     const { from, to } = hintMove(run);
     const won = makeMove({ ...run, play: { ...run.play, target: 1 } }, from, to)!.run;
     expect(won.phase).toBe("shop");
-    expect(won.coins).toBe(6 + 5);
+    expect(won.coins).toBe(6 + 2);
     expect(makeMove({ ...run, play: { ...run.play, target: 1e9, movesLeft: 1 } }, from, to)!.run.phase).toBe("over");
     // The last move can still win.
     expect(makeMove({ ...run, play: { ...run.play, target: 1, movesLeft: 1 } }, from, to)!.run.phase).toBe("shop");
@@ -104,7 +107,7 @@ describe("rounds", () => {
   it("starts each round from zero but keeps the build", () => {
     const shop = buy(withOffer(atShop(), { kind: "rule", rule: { kind: "double", color: "A" } }), 0);
     const next = nextRound(shop);
-    expect(next.play.totals).toEqual({ A: 0, B: 0, C: 0, D: 0 });
+    expect(next.play.score).toBe(0);
     expect(next).toMatchObject({ round: 2, phase: "play", coins: 96, rules: [{ kind: "double", color: "A" }] });
     expect(next.play.movesLeft).toBe(next.moves);
   });
@@ -134,16 +137,31 @@ describe("shop", () => {
     expect(buy(broke, 0)).toBe(broke);
   });
 
-  it("limits rule slots and Power ups, and sells and reorders rules", () => {
-    const power = { kind: "power", color: "A", with: "B" } as const;
-    const one = { ...withOffer(atShop(), { kind: "rule", rule: power }), rules: [power] };
-    expect(buy(one, 0)).toBe(one);
-    const full = { ...withOffer(atShop(), { kind: "rule", rule: { kind: "double", color: "A" } }), rules: Array(MAX_RULES).fill({ kind: "bonus", color: "A" }) };
+  it("limits slots, sells more of them, and sells and reorders rules", () => {
+    const a = { kind: "double", color: "A" } as const;
+    const others = (["B", "C", "D"] as const).map((color) => ({ kind: "bonus", color }) as const);
+    const full = { ...withOffer(atShop(), { kind: "rule", rule: { kind: "square", color: "A" } }), rules: [a, ...others] };
+    expect(full.rules).toHaveLength(START_SLOTS);
     expect(buy(full, 0)).toBe(full);
-    expect(sellRule(one, 0)).toMatchObject({ rules: [], coins: 106 });
-    const two = { ...one, rules: [power, { kind: "double", color: "B" } as const] };
-    expect(moveRule(two, 0, 1).rules.map((r) => r.kind)).toEqual(["double", "power"]);
-    expect(moveRule(two, 0, -1)).toBe(two);
+    const roomier = buySlot(full);
+    expect(roomier).toMatchObject({ slots: START_SLOTS + 1, coins: 100 - slotCost(full) });
+    expect(slotCost(roomier)).toBeGreaterThan(slotCost(full));
+    expect(buy(roomier, 0).rules).toHaveLength(START_SLOTS + 1);
+    expect(sellRule(full, 0)).toMatchObject({ rules: others, coins: 102 });
+    expect(moveRule(full, 0, 1).rules.map((r) => r.kind)).toEqual(["bonus", "double", "bonus", "bonus"]);
+    expect(moveRule(full, 0, -1)).toBe(full);
+  });
+
+  it("levels up instead of selling the same rule twice", () => {
+    const rule = { kind: "double", color: "A" } as const;
+    const run = { ...withOffer(atShop(), { kind: "rule", rule }), rules: [rule] };
+    expect(buy(run, 0)).toBe(run);
+    const next = levelUp(run, 0);
+    expect(next).toMatchObject({ rules: [{ ...rule, level: 2 }], coins: 100 - levelCost(rule) });
+    expect(levelCost(next.rules[0])).toBeGreaterThan(levelCost(rule));
+    expect(sellPrice(next.rules[0])).toBeGreaterThan(sellPrice(rule));
+    const broke = { ...run, coins: 1 };
+    expect(levelUp(broke, 0)).toBe(broke);
   });
 
   it("changes the bag for good", () => {

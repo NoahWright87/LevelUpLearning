@@ -8,7 +8,7 @@ import { PICTURE_WORDS, plainWords } from "./words";
 const POOL = [...PICTURE_WORDS, ...plainWords(BUILT_IN_LISTS)];
 let id = 100;
 const foe = (word: string, at = 0.5, more: Partial<Foe> = {}): Foe =>
-  ({ id: id++, word, look: "👾", shown: [...word].map(() => true), fadesTo: null, lane: 0, at, walk: 10000, slowFor: 0, slows: 0, misses: 0, bonus: false, ...more });
+  ({ id: id++, word, tier: 1, look: "👾", shown: [...word].map(() => true), fadesTo: null, lane: 0, at, walk: 10000, slowFor: 0, slows: 0, misses: 0, bonus: false, ...more });
 const hidden = (word: string) => [...word].map(() => false);
 const field = (...foes: Foe[]): Game => ({ ...newGame(newLearner(), POOL), phase: "wave", wave: 3, foes });
 const showing = (f: Foe) => [...f.word].map((c, i) => (f.shown[i] ? c : "_")).join("");
@@ -148,20 +148,63 @@ describe("time", () => {
 });
 
 describe("waves", () => {
-  /** Everything a wave sends, for a learner of some skill. */
+  /** The first monsters a wave sends to a learner who never answers. */
   function wave(learner: Partial<Learner>, number = 1, seed = 5) {
-    const game = tick({ ...newGame({ ...newLearner(), ...learner }, POOL), wave: number - 1 }, 5000, new Rng(seed)).game;
-    return [...game.foes, ...game.coming.map((c) => c.foe)];
+    const rng = new Rng(seed);
+    let game: Game = { ...newGame({ ...newLearner(), ...learner }, POOL), wave: number - 1, hearts: 1e6 };
+    const seen = new Map<number, Foe>();
+    do {
+      game = tick(game, 200, rng).game;
+      for (const f of [...game.foes, ...game.crowd.map((c) => c.foe)]) if (!seen.has(f.id)) seen.set(f.id, f);
+    } while (game.phase === "wave" || !seen.size);
+    return [...seen.values()];
+  }
+  /** Plays as someone who answers each monster after `think` ms, and says what they were sent. */
+  function answer(learner: Partial<Learner>, count: number, think: number, right = () => true) {
+    const rng = new Rng(3);
+    let game = newGame({ ...newLearner(), ...learner }, POOL);
+    const sent: Foe[] = [];
+    let wait = think;
+    while (sent.length < count) {
+      game = { ...tick(game, 50, rng).game, hearts: HEARTS };
+      const target = [...game.foes].filter((f) => !f.bonus).sort((a, b) => b.at - a.at)[0];
+      if (!target || (wait -= 50) > 0) continue;
+      wait = think;
+      if (!target.misses) sent.push(target);
+      game = cast(game, target.misses || right() || target.word.length < 3 ? target.word : `${target.word.slice(0, -1)}x`, 600).game;
+    }
+    return { sent, skill: game.learner.skill };
   }
 
-  it("starts a new learner on single letters", () => {
-    const foes = wave({});
-    expect(foes.length).toBeGreaterThan(5);
-    expect(foes.every((f) => f.word.length === 1)).toBe(true);
+  it("moves someone quick from letters to words within a few monsters, not a whole wave", () => {
+    const { sent, skill } = answer({}, 30, 600);
+    const letters = sent.filter((f) => f.word.length === 1).length;
+    expect(letters).toBeGreaterThan(1);
+    expect(letters).toBeLessThanOrEqual(6);
+    expect(skill).toBeGreaterThan(4);
+  });
+
+  it("climbs gently for someone slow, and settles for someone who slips", () => {
+    const quick = answer({ skill: 1 }, 25, 600).skill;
+    const slow = answer({ skill: 1 }, 25, 7000).skill;
+    expect(slow).toBeGreaterThan(1);
+    expect(slow).toBeLessThan(quick);
+    const rng = new Rng(9);
+    const shaky = answer({ skill: 3 }, 60, 2500, () => rng.next() < 0.6).skill;
+    expect(shaky).toBeLessThan(answer({ skill: 3 }, 60, 2500).skill);
+  });
+
+  it("eases off once per missed word, never back to letters, and never for a bonus", () => {
+    const at = (skill: number, f: Foe) => cast({ ...field(f), learner: { ...newLearner(), skill } }, "kat");
+    const once = at(3, foe("cat")).game;
+    expect(once.learner.skill).toBeCloseTo(2.5);
+    expect(cast(once, "kat").game.learner.skill).toBeCloseTo(2.5);
+    expect(at(1.1, foe("cat")).game.learner.skill).toBe(1);
+    expect(at(3, foe("cat", 0.5, { bonus: true })).game.learner.skill).toBe(3);
   });
 
   it("moves from words to blanks to pictures alone as skill grows", () => {
-    const seen = (skill: number) => Array.from({ length: 8 }, (_, seed) => wave({ skill }, 3, seed)).flat();
+    const seen = (skill: number) => Array.from({ length: 6 }, (_, seed) => wave({ skill }, 3, seed)).flat();
     expect(seen(1).every((f) => f.shown.every(Boolean) && !f.fadesTo)).toBe(true);
     expect(seen(1.6).some((f) => f.shown.includes(false) && f.shown.includes(true))).toBe(true);
     const later = seen(3.5);
@@ -172,23 +215,21 @@ describe("waves", () => {
 
   it("slows the monsters down, not the words, for a slow typist", () => {
     const [slow, fast] = [wave({ skill: 2, speed: 0.7 }), wave({ skill: 2, speed: 5 })];
-    expect(slow.map((f) => f.word)).toEqual(fast.map((f) => f.word));
-    expect(slow.every((f, i) => f.walk > fast[i].walk)).toBe(true);
+    expect(slow[0].word).toBe(fast[0].word);
+    expect(slow[0].walk).toBeGreaterThan(fast[0].walk);
   });
 
   it("sends crowds and harder bonus monsters", () => {
     const foes = Array.from({ length: 10 }, (_, seed) => wave({ skill: 2 }, 4, seed));
     expect(foes.some((w) => new Set(w.map((f) => f.word)).size < w.length)).toBe(true);
-    const bonus = foes.map((w) => w.filter((f) => f.bonus));
-    expect(bonus.every((b) => b.length === 1 && POOL.find((p) => p.word === b[0].word)!.tier === 4)).toBe(true);
+    expect(foes.every((w) => { const b = w.filter((f) => f.bonus); return b.length === 1 && b[0].tier === 4; })).toBe(true);
   });
 
-  it("gets harder after a clean wave and gives a heart back", () => {
-    const start = { ...field(foe("cat")), hearts: 2, tally: { clean: 6, messy: 0, leaked: 0 }, learner: { ...newLearner(), skill: 1 } };
+  it("gives a heart back for a wave nothing got through", () => {
+    const start = { ...field(foe("cat")), hearts: 2 };
     const { game, events } = tick(cast(start, "cat").game, 16, new Rng(1));
     expect(events).toMatchObject([{ kind: "cleared", healed: true }]);
     expect(game.hearts).toBe(3);
-    expect(game.learner.skill).toBeGreaterThan(1);
-    expect(tick({ ...start, foes: [], practice: true }, 16, new Rng(1)).game.learner.skill).toBe(1);
+    expect(cast({ ...start, practice: true }, "cat").game.learner.skill).toBe(start.learner.skill);
   });
 });

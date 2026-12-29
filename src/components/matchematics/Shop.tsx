@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, CardGrid, Heading, Text } from "@noahwright/design";
 import { COPY } from "@/content/copy";
-import { buildFormula, COLORS, evaluate, RULES, ruleResult, scoreOf, type Rule } from "@/lib/matchematics/formula";
+import { buildFormula, COLORS, evaluate, levelOf, RULES, ruleResult, scoreOf, type Rule } from "@/lib/matchematics/formula";
 import { format } from "@/lib/matchematics/num";
-import { bagProblem, buy, canAddRule, changeBag, MAX_RULES, MIN_BAG, MIN_COLOR, moveRule, nextRound, picksFor, reroll, rerollCost, sellPrice, sellRule, targetFor,
+import { bagProblem, buy, buySlot, canAddRule, changeBag, levelCost, levelUp, MAX_SLOTS, MIN_BAG, MIN_COLOR, moveRule, nextRound, picksFor, reroll, rerollCost, sellPrice, sellRule, slotCost, targetFor,
   type BagProblem, type Marble as MarbleType, type MarbleItem, type Offer, type Run } from "@/lib/matchematics/run";
 import { Marble } from "./Board";
 import { COLOR_NAMES, Formula, Letter } from "./Formula";
@@ -81,9 +81,9 @@ function PickMarbles({ run, index, onDone, onCancel }: { run: Run; index: number
 }
 
 function OfferCard({ run, offer, onBuy }: { run: Run; offer: Offer; onBuy: () => void }) {
-  const before = scoreOf(evaluate(buildFormula(run.rules), run.play.totals));
+  const before = scoreOf(evaluate(buildFormula(run.rules), run.play.bestMove.totals));
   const blocked = offer.sold ? "Sold"
-    : offer.kind === "rule" && !canAddRule(run, offer.rule) ? (run.rules.length >= MAX_RULES ? "Sell an upgrade to make room." : "Only one Power up at a time.")
+    : offer.kind === "rule" && !canAddRule(run, offer.rule) ? (run.rules.length >= run.slots ? "No free slot. Add one, or sell an upgrade." : "You have this one. Level it up instead.")
     : offer.kind === "item" && offer.item.type === "pack" ? (() => { const p = bagProblem(changeBag(run, offer.item, [])); return p && PROBLEMS[p]; })()
     : null;
   const { name, text } = offer.kind === "rule" ? { name: RULES[offer.rule.kind].name, text: null } : describe(offer.item);
@@ -92,8 +92,8 @@ function OfferCard({ run, offer, onBuy }: { run: Run; offer: Offer; onBuy: () =>
       <strong>{name}</strong>
       {offer.kind === "rule" ? <>
         <RuleText rule={offer.rule} />
-        {/* Real numbers from the round just played show what the math would have done. */}
-        <Text tone="muted">Last round: {format(before)} → {format(scoreOf(evaluate(buildFormula([...run.rules, offer.rule]), run.play.totals)))}</Text>
+        {/* Real numbers from the round's best move show what the math would have done. */}
+        <Text tone="muted">Your best move: {format(before)} → {format(scoreOf(evaluate(buildFormula([...run.rules, offer.rule]), run.play.bestMove.totals)))}</Text>
       </> : <Text>{text}</Text>}
       {blocked && !offer.sold && <Text>{blocked}</Text>}
       <Button size="small" color="primary" disabled={!!blocked || offer.cost > run.coins} onClick={onBuy}>
@@ -115,7 +115,7 @@ export default function Shop({ run, onChange, onQuit }: { run: Run; onChange: (r
   if (picking !== null) return <PickMarbles run={run} index={picking} onCancel={() => setPicking(null)} onDone={(next) => { onChange(next); setPicking(null); }} />;
 
   const expr = buildFormula(run.rules);
-  const result = evaluate(expr, run.play.totals);
+  const result = evaluate(expr, run.play.bestMove.totals);
   const choose = (index: number) => {
     const offer = offers[index];
     if (offer.kind === "item" && picksFor(offer.item)) setPicking(index);
@@ -141,14 +141,15 @@ export default function Shop({ run, onChange, onQuit }: { run: Run; onChange: (r
       <section className="activity-rules">
         <Heading level={2}>Your formula</Heading>
         <Formula expr={expr} className="mm-formula--large" />
-        <div role="status"><Text tone="muted">With last round’s marbles: {result.ok ? format(result.value) : "no answer, so 0"}</Text></div>
+        <div role="status"><Text tone="muted">Your best move last round: {result.ok ? format(result.value) : "no answer, so 0"}</Text></div>
         <Text>{run.rules.length ? COPY.matchematics.shopRules.text : COPY.matchematics.shopNoRules.text}</Text>
         <ol className="mm-rules">
           {run.rules.map((rule, i) => {
             const name = RULES[rule.kind].name;
             return <li key={i}>
-              <span className="mm-rules__what"><strong>{name}</strong> <RuleText rule={rule} /></span>
+              <span className="mm-rules__what"><strong>{name}{levelOf(rule) > 1 && ` ${levelOf(rule)}`}</strong> <RuleText rule={rule} /></span>
               <span className="mm-rules__do">
+                <Button size="small" color="primary" disabled={run.coins < levelCost(rule)} onClick={() => onChange(levelUp(run, i))}>Level up {levelCost(rule)} 🪙<span className="activity-sr-only"> {name}</span></Button>
                 <Button size="small" variant="outline" disabled={i === 0} onClick={() => onChange(moveRule(run, i, -1))}>↑<span className="activity-sr-only"> Move {name} up</span></Button>
                 <Button size="small" variant="outline" disabled={i === run.rules.length - 1} onClick={() => onChange(moveRule(run, i, 1))}>↓<span className="activity-sr-only"> Move {name} down</span></Button>
                 <Button size="small" variant="text" onClick={() => onChange(sellRule(run, i))}>Sell {sellPrice(rule)} 🪙<span className="activity-sr-only"> {name}</span></Button>
@@ -158,7 +159,10 @@ export default function Shop({ run, onChange, onQuit }: { run: Run; onChange: (r
         </ol>
       </section>
 
-      <Heading level={2}>Formula upgrades ({run.rules.length} of {MAX_RULES})</Heading>
+      <div className="activity-actions">
+        <Heading level={2}>Formula upgrades ({run.rules.length} of {run.slots})</Heading>
+        {run.slots < MAX_SLOTS && <Button size="small" variant="outline" disabled={run.coins < slotCost(run)} onClick={() => onChange(buySlot(run))}>Add a slot {slotCost(run)} 🪙</Button>}
+      </div>
       {cards("rule")}
       <Heading level={2}>Marbles and moves</Heading>
       {cards("item")}

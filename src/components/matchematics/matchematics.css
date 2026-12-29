@@ -33,8 +33,6 @@
 .mm-op { display: inline-block; white-space: pre; color: color-mix(in srgb, var(--foreground) 70%, var(--background)); }
 .mm-stage .mm-num:not(.mm-letter) { color: var(--primary); }
 .mm-stage sup { font-size: .62em; vertical-align: super; line-height: 1; }
-.mm-holder { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.15; }
-.mm-holder small { font-size: .42em; font-weight: 700; line-height: 1.3; }
 .mm-skip { opacity: .7; }
 .mm-fx { position: fixed; inset: 0; z-index: 1000; overflow: hidden; pointer-events: none; }
 .mm-fx > * { position: absolute; top: 0; left: 0; }
@@ -87,7 +85,7 @@
 .mm-rule { font-size: 1.1rem; }
 .mm-rules { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .mm-rules li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.mm-rules__do { display: flex; gap: 6px; }
+.mm-rules__do { display: flex; flex-wrap: wrap; gap: 6px; }
 .mm-sticky { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; background: var(--background); }
 /* Sits just under the site header, which is sticky too. */
 .mm-sticky--top { top: var(--mm-header, 56px); bottom: auto; font-size: 1.25rem; }

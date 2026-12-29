@@ -4,9 +4,9 @@
  * and what happened, for the screen to act out.
  */
 import type { Rng } from "../activity/rng";
-import { adjustSkill, hiding, recordTyping, recordWord, type Help, type Learner } from "./learner";
+import { climb, easeOff, hiding, recordTyping, recordWord, type Help, type Learner } from "./learner";
 import { nearMiss, partOf } from "./match";
-import { isLetter, isWrongPlural, normalize, pluralOf, type Word } from "./words";
+import { isLetter, isWrongPlural, normalize, pluralOf, TOP_TIER, type Word } from "./words";
 
 export const HEARTS = 5;
 export const LANES = 4;
@@ -22,7 +22,7 @@ const SLOW_FADE = 0.6;
 const CREATURES = ["👾", "👻", "👹", "👺", "🤖", "🧟", "🧌", "👽"];
 
 export type Foe = {
-  id: number; word: string; picture?: string; look: string;
+  id: number; word: string; tier: number; picture?: string; look: string;
   /** Which letters are showing. */
   shown: boolean[];
   /** What's left showing once a plain word goes blank, or null if it doesn't (or already has). */
@@ -34,13 +34,19 @@ export type Foe = {
   /** Flies across the top for extra points, and costs nothing if it gets away. */
   bonus: boolean;
 };
-export type Tally = { clean: number; messy: number; leaked: number };
 export type Game = {
   phase: "break" | "wave" | "over";
   wave: number; clock: number; hearts: number; score: number; combo: number; bestCombo: number;
-  foes: Foe[]; coming: { at: number; foe: Foe }[]; nextId: number;
+  foes: Foe[]; nextId: number;
+  /** Monsters are picked as they appear, so each one suits how the last few went. */
+  left: number; nextAt: number; used: string[];
+  /** The rest of a crowd, a step behind the first. */
+  crowd: { at: number; foe: Foe }[];
+  /** A bonus shows up when this many are left. */
+  bonusAt: number | null;
+  /** Clean spells in a row. */
+  streak: number; leaked: number;
   learner: Learner; pool: Word[]; /** Practicing one list, so the words don't get harder. */ practice: boolean;
-  tally: Tally;
   totals: { words: number; good: number; mistakes: number; letters: number; typingMs: number; missed: string[] };
 };
 export type Hit = { foe: Foe; /** Where each typed letter lands in the word; null bounces off. */ slots: (number | null)[] };
@@ -59,8 +65,9 @@ export type Step = { game: Game; events: GameEvent[] };
 
 export function newGame(learner: Learner, pool: Word[], practice = false): Game {
   return {
-    phase: "break", wave: 0, clock: 0, hearts: HEARTS, score: 0, combo: 0, bestCombo: 0, foes: [], coming: [], nextId: 1,
-    learner, pool, practice, tally: { clean: 0, messy: 0, leaked: 0 },
+    phase: "break", wave: 0, clock: 0, hearts: HEARTS, score: 0, combo: 0, bestCombo: 0, foes: [], nextId: 1,
+    left: 0, nextAt: 0, used: [], crowd: [], bonusAt: null, streak: 0, leaked: 0,
+    learner, pool, practice,
     totals: { words: 0, good: 0, mistakes: 0, letters: 0, typingMs: 0, missed: [] },
   };
 }
@@ -75,7 +82,7 @@ function pickWord(game: Game, rng: Rng, used: Set<string>, above = 0): Word {
   const fresh = pool.filter((w) => !used.has(w.word));
   const words = fresh.length ? fresh : pool;
   if (practice) return rng.pick(words);
-  const tier = Math.max(1, Math.floor(learner.skill)) + above;
+  const tier = Math.max(1, Math.floor(Math.min(learner.skill, TOP_TIER))) + above;
   const highest = Math.max(...pool.map((w) => w.tier));
   const want = Math.min(tier, highest);
   if (!above) {
@@ -104,52 +111,50 @@ function makeFoe(game: Game, id: number, word: Word, rng: Rng, walk: number, lan
   const goal = level === 0 ? all : level === 1 ? hideSome(word.word, rng) : none;
   // Without a picture there's no way to know a blank word, so it shows itself first.
   const fades = !word.picture && level > 0;
-  return { id, word: word.word, picture: word.picture, look: word.picture ?? rng.pick(CREATURES), shown: fades ? all : goal, fadesTo: fades ? goal : null,
+  return { id, word: word.word, tier: word.tier, picture: word.picture, look: word.picture ?? rng.pick(CREATURES), shown: fades ? all : goal, fadesTo: fades ? goal : null,
     lane, at: 0, walk, slowFor: 0, slows: 0, misses: 0, bonus };
 }
 
 function startWave(game: Game, rng: Rng): Game {
   const wave = game.wave + 1;
-  const { speed, skill } = game.learner;
-  const letters = !game.practice && skill < 1;
-  const count = letters ? 8 : Math.min(20, 5 + wave);
-  // Under 1, monsters come faster than they can be typed one by one.
-  const room = Math.max(0.5, 1.7 * 0.89 ** (wave - 1));
-  const coming: Game["coming"] = [];
-  const used = new Set<string>();
-  let { nextId } = game;
-  let at = 0;
-  let lane = rng.int(LANES);
-  const add = (word: Word, bonus = false, delay = 0) => {
-    lane = (lane + 1 + rng.int(LANES - 1)) % LANES;
+  const left = Math.min(22, 7 + wave);
+  const bonusAt = wave >= 2 && wave % 2 === 0 && !game.practice ? 2 + rng.int(left - 3) : null;
+  return { ...game, phase: "wave", wave, clock: 0, left, nextAt: 0, used: [], crowd: [], bonusAt, leaked: 0 };
+}
+
+/** Sends the next monster, or a crowd, picked for the learner as they are right now. */
+function send(old: Game, rng: Rng): Game {
+  const { speed, skill } = old.learner;
+  const { wave, bonusAt } = old;
+  let game = old;
+  const make = (word: Word, bonus = false) => {
+    const taken = game.foes.at(-1)?.lane ?? rng.int(LANES);
+    const lane = (taken + 1 + rng.int(LANES - 1)) % LANES;
     const need = timeFor(speed, word.word);
     const walk = bonus ? Math.max(6500, need * 2.2) : Math.min(30000, Math.max(6500, (need * 3 + 4000) * 0.97 ** (wave - 1)));
-    coming.push({ at: at + delay, foe: makeFoe(game, nextId++, word, rng, walk, lane, bonus) });
+    const foe = makeFoe(game, game.nextId, word, rng, walk, lane, bonus);
+    game = { ...game, nextId: game.nextId + 1, used: [...game.used, word.word] };
+    return foe;
   };
-  for (let n = 0; n < count;) {
-    if (letters) {
-      const letter = String.fromCharCode(97 + rng.int(26));
-      if (used.has(letter)) continue;
-      used.add(letter);
-      add({ word: letter, tier: 0 });
-      n++;
-      at += timeFor(speed, letter) * room;
-      continue;
-    }
-    const word = pickWord(game, rng, used);
-    used.add(word.word);
-    // Crowds, for the plural to clear in one go.
-    const crowd = pluralOf(word.word) && n < count - 1 && rng.next() < 0.28 ? Math.min(count - n, wave >= 5 && rng.next() < 0.4 ? 3 : 2) : 1;
-    for (let i = 0; i < crowd; i++) add(word, false, i * 350);
-    n += crowd;
-    at += timeFor(speed, word.word) * room * (1 + (crowd - 1) * 0.6);
+  // Under 1, monsters come faster than they can be typed one by one.
+  const room = Math.max(0.5, 1.7 * 0.89 ** (wave - 1));
+  let word: Word;
+  if (!game.practice && skill < 1) {
+    const unused = [..."abcdefghijklmnopqrstuvwxyz"].filter((c) => !game.used.includes(c));
+    word = { word: rng.pick(unused), tier: 0 };
+  } else word = pickWord(game, rng, new Set(game.used));
+  // Crowds, for the plural to clear in one go.
+  const size = pluralOf(word.word) && game.left > 1 && rng.next() < 0.28 ? Math.min(game.left, wave >= 5 && rng.next() < 0.4 ? 3 : 2) : 1;
+  for (let i = 0; i < size; i++) {
+    const foe = make(word);
+    game = i ? { ...game, crowd: [...game.crowd, { at: game.clock + i * 350, foe }] } : { ...game, foes: [...game.foes, foe] };
   }
-  if (wave >= 2 && wave % 2 === 0 && !game.practice) {
-    at *= 0.3 + rng.next() * 0.4;
-    add(pickWord(game, rng, used, 2), true);
-    coming.sort((a, b) => a.at - b.at);
+  const left = game.left - size;
+  if (bonusAt !== null && left <= bonusAt) {
+    const foe = make(pickWord(game, rng, new Set(game.used), 2), true);
+    game = { ...game, bonusAt: null, foes: [...game.foes, foe] };
   }
-  return { ...game, phase: "wave", wave, clock: 0, coming, nextId, tally: { clean: 0, messy: 0, leaked: 0 } };
+  return { ...game, left, nextAt: game.clock + timeFor(speed, word.word) * room * (1 + (size - 1) * 0.6) };
 }
 
 // --- Time ---
@@ -178,28 +183,24 @@ export function tick(old: Game, ms: number, rng: Rng): Step {
   const arrived = foes.filter((f) => f.at >= 1);
   foes = foes.filter((f) => f.at < 1);
 
+  foes = [...foes, ...game.crowd.filter((c) => c.at <= game.clock).map((c) => c.foe)];
+  game = { ...game, foes, crowd: game.crowd.filter((c) => c.at > game.clock) };
   // An empty field is boring, so the next one hurries up.
-  let { coming, clock } = game;
-  if (!foes.some((f) => !f.bonus) && coming.length) clock = Math.max(clock, coming[0].at);
-  foes = [...foes, ...coming.filter((c) => c.at <= clock).map((c) => c.foe)];
-  coming = coming.filter((c) => c.at > clock);
-  game = { ...game, foes, coming, clock };
+  if (game.left > 0 && (game.clock >= game.nextAt || (!foes.some((f) => !f.bonus) && !game.crowd.length))) game = send(game, rng);
 
   for (const foe of arrived) {
     if (foe.bonus) { events.push({ kind: "escape", foe }); continue; }
     events.push({ kind: "leak", foe });
-    game = { ...game, hearts: game.hearts - 1, combo: 0, tally: { ...game.tally, leaked: game.tally.leaked + 1 }, totals: withMissed(game, foe.word) };
+    game = { ...game, hearts: game.hearts - 1, combo: 0, streak: 0, leaked: game.leaked + 1, totals: withMissed(game, foe.word) };
     if (game.hearts <= 0) {
       events.push({ kind: "over" });
-      return { game: { ...game, hearts: 0, phase: "over", foes: [], coming: [] }, events };
+      return { game: { ...game, hearts: 0, phase: "over", foes: [], crowd: [], left: 0 }, events };
     }
   }
 
-  if (!foes.length && !coming.length) {
-    const { clean, messy, leaked } = game.tally;
-    const healed = leaked === 0 && game.hearts < HEARTS;
-    game = { ...game, phase: "break", clock: 0, hearts: game.hearts + (healed ? 1 : 0),
-      learner: game.practice ? game.learner : adjustSkill(game.learner, clean, messy, leaked) };
+  if (!game.foes.length && !game.crowd.length && !game.left) {
+    const healed = game.leaked === 0 && game.hearts < HEARTS;
+    game = { ...game, phase: "break", clock: 0, hearts: game.hearts + (healed ? 1 : 0) };
     events.push({ kind: "cleared", wave: game.wave, healed });
   }
   return { game, events };
@@ -210,6 +211,9 @@ const withMissed = (game: Game, word: string) =>
   word.length < 2 || game.totals.missed.includes(word) ? game.totals : { ...game.totals, missed: [...game.totals.missed, word] };
 
 // --- Spells ---
+
+/** How promptly a monster was beaten, from 0 to 1. Its walk already allows for the learner's typing. */
+const quickness = (foe: Foe) => (0.4 - foe.at) / 0.3;
 
 export const multiplier = (combo: number) => Math.min(5, 1 + Math.floor(combo / 5));
 
@@ -247,18 +251,21 @@ export function cast(game: Game, text: string, typingMs = 0): Step {
   if (beaten.length) {
     const combo = game.combo + beaten.length;
     const points = beaten.reduce((sum, foe) => sum + pointsFor(foe, combo), 0) * beaten.length;
-    let { learner, tally } = game;
+    let { learner, streak } = game;
     if (typingMs) learner = recordTyping(learner, typed.length, typingMs);
     // A crowd is one word spelled once. Its worst-spelled member says how that went.
     for (const word of new Set(beaten.map((f) => f.word))) {
       const same = beaten.filter((f) => f.word === word);
       const clean = same.every((f) => f.misses === 0);
       if (word.length > 1) learner = recordWord(learner, word, helpFor(same.find((f) => f.misses) ?? same[0]), clean);
-      if (!same[0].bonus) tally = { ...tally, clean: tally.clean + (clean ? 1 : 0), messy: tally.messy + (clean ? 0 : 1) };
+      if (clean) {
+        if (!game.practice) learner = climb(learner, same[0].tier, quickness(same[0]), streak, helpFor(same[0]));
+        streak++;
+      }
     }
     const timed = typed.length > 1 && typingMs > 0;
     next = {
-      ...game, learner, tally, combo, bestCombo: Math.max(game.bestCombo, combo), score: game.score + points,
+      ...game, learner, streak, combo, bestCombo: Math.max(game.bestCombo, combo), score: game.score + points,
       foes: game.foes.filter((f) => !beaten.includes(f)),
       totals: { ...game.totals, words: game.totals.words + beaten.length, good: game.totals.good + 1,
         letters: game.totals.letters + (timed ? typed.length : 0), typingMs: game.totals.typingMs + (timed ? typingMs : 0) },
@@ -277,7 +284,7 @@ export function cast(game: Game, text: string, typingMs = 0): Step {
   }
   if (events.length) return { game: next, events };
 
-  const oops = (word?: string): Game => ({ ...game, combo: 0, totals: { ...(word ? withMissed(game, word) : game.totals), mistakes: game.totals.mistakes + 1 } });
+  const oops = (word?: string): Game => ({ ...game, combo: 0, streak: 0, totals: { ...(word ? withMissed(game, word) : game.totals), mistakes: game.totals.mistakes + 1 } });
 
   const wrongPlural = close.filter((f) => isWrongPlural(typed, f.word));
   if (wrongPlural.length) {
@@ -294,7 +301,9 @@ export function cast(game: Game, text: string, typingMs = 0): Step {
     // Stuck on it? Another miss gives up another letter.
     const missing = [...foe.word].findIndex((c, i) => isLetter(c) && !foe.shown[i] && !near.slots.includes(i));
     const slots = foe.misses > 0 && missing >= 0 ? [...near.slots, missing] : near.slots;
-    next = { ...oops(foe.word), foes: swapIn(game.foes, [{ ...slowed(reveal(foe, slots)), misses: foe.misses + 1 }]) };
+    // One hard word only counts once, and a bonus is meant to be too hard.
+    const learner = foe.misses || foe.bonus || game.practice ? game.learner : easeOff(game.learner);
+    next = { ...oops(foe.word), learner, foes: swapIn(game.foes, [{ ...slowed(reveal(foe, slots)), misses: foe.misses + 1 }]) };
     return { game: next, events: [{ kind: "near", hits: [{ foe, slots: near.slots }] }] };
   }
   return { game: oops(), events: [{ kind: "fizzle" }] };

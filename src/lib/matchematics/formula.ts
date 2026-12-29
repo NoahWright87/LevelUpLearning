@@ -62,25 +62,29 @@ export function substitute(expr: Expr, color: Color, into: Expr): Expr {
   return go(expr);
 }
 
-export type RuleKind = "bonus" | "double" | "share" | "triple" | "times" | "square" | "ratio" | "power";
-/** `with` is the second color, for the rules that use one. */
-export type Rule = { kind: RuleKind; color: Color; with?: Color };
+export type RuleKind = "bonus" | "double" | "share" | "times" | "ratio" | "square" | "power";
+/** `with` is the second color, for the rules that use one. Levels start at 1 and never run out. */
+export type Rule = { kind: RuleKind; color: Color; with?: Color; level?: number };
+export const levelOf = (rule: Rule) => rule.level ?? 1;
 
-type RuleInfo = { name: string; cost: number; fromRound: number; pair: boolean; build: (x: Expr, y: Expr) => Expr };
-/** Harder math turns up in the shop later in a run, so difficulty climbs as the player does. */
+type RuleInfo = { name: string; cost: number; fromRound: number; pair: boolean; build: (x: Expr, y: Expr, level: number) => Expr };
+/**
+ * Harder math turns up in the shop later in a run, so difficulty climbs as the player does. Each
+ * move scores alone and often matches one color, so the second color always comes with a "+ 1":
+ * a missing one leaves the first as it was instead of wiping it out.
+ */
 export const RULES: Record<RuleKind, RuleInfo> = {
-  bonus: { name: "Head start", cost: 3, fromRound: 1, pair: false, build: (x) => sum(x, n(10)) },
-  double: { name: "Double", cost: 4, fromRound: 1, pair: false, build: (x) => product(n(2), x) },
-  share: { name: "Team up", cost: 4, fromRound: 1, pair: true, build: (x, y) => sum(x, y) },
-  triple: { name: "Triple", cost: 6, fromRound: 3, pair: false, build: (x) => product(n(3), x) },
-  times: { name: "Multiply", cost: 7, fromRound: 3, pair: true, build: (x, y) => product(x, y) },
-  square: { name: "Square", cost: 9, fromRound: 5, pair: false, build: (x) => power(x, n(2)) },
-  ratio: { name: "Balancing act", cost: 6, fromRound: 6, pair: true, build: (x, y) => over(power(x, n(2)), y) },
-  power: { name: "Power up", cost: 13, fromRound: 8, pair: true, build: (x, y) => power(x, y) },
+  bonus: { name: "Head start", cost: 3, fromRound: 1, pair: false, build: (x, _, level) => sum(x, n(5 * level)) },
+  double: { name: "Double", cost: 4, fromRound: 1, pair: false, build: (x, _, level) => product(n(level + 1), x) },
+  share: { name: "Team up", cost: 4, fromRound: 1, pair: true, build: (x, y, level) => sum(x, product(n(level), y)) },
+  times: { name: "Multiply", cost: 7, fromRound: 3, pair: true, build: (x, y, level) => product(x, sum(product(n(level), y), n(1))) },
+  ratio: { name: "Balancing act", cost: 7, fromRound: 5, pair: true, build: (x, y, level) => over(product(n(10 * level), x), sum(y, n(1))) },
+  square: { name: "Square", cost: 10, fromRound: 6, pair: false, build: (x, _, level) => product(n(level), power(x, n(2))) },
+  power: { name: "Power up", cost: 14, fromRound: 8, pair: false, build: (x, _, level) => power(x, n(level + 2)) },
 };
 export const RULE_KINDS = Object.keys(RULES) as RuleKind[];
 
-export const ruleResult = (rule: Rule): Expr => RULES[rule.kind].build(variable(rule.color), variable(rule.with ?? rule.color));
+export const ruleResult = (rule: Rule): Expr => RULES[rule.kind].build(variable(rule.color), variable(rule.with ?? rule.color), levelOf(rule));
 
 export const BASE_FORMULA = sum(...COLORS.map(variable));
 export const buildFormula = (rules: readonly Rule[], base: Expr = BASE_FORMULA): Expr =>

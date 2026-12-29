@@ -29,7 +29,7 @@ describe("saving a run", () => {
     const bad: unknown[] = [null, "x", {}, { ...run, bag: [] }, { ...run, coins: -1 }, { ...run, bag: [...run.bag, run.bag[0]] },
       { ...run, rules: [{ kind: "nope", color: "A" }] }, { ...run, rules: [{ kind: "share", color: "A" }] },
       { ...run, play: { ...run.play, board: run.play.board.slice(1) } }, { ...run, play: { ...run.play, draw: [999] } },
-      { ...run, play: { ...run.play, totals: { A: "1" } } }, { ...run, phase: "shop", shop: null }];
+      { ...run, play: { ...run.play, bestMove: { totals: { A: "1" }, score: 0 } } }, { ...run, phase: "shop", shop: null }];
     for (const b of bad) expect(reload(b)).toBeNull();
   });
 

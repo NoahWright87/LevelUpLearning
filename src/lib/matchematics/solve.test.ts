@@ -69,13 +69,11 @@ describe("solving step by step", () => {
   it("agrees with the score at every step, for all sorts of builds", () => {
     const rng = new Rng(7);
     for (let i = 0; i < 1500; i++) {
-      const rules: Rule[] = Array.from({ length: 1 + rng.int(5) }, () => {
+      const rules: Rule[] = Array.from({ length: 1 + rng.int(8) }, () => {
         const kind = rng.pick(RULE_KINDS);
         const color = rng.pick(COLORS);
-        return RULES[kind].pair ? { kind, color, with: rng.pick(COLORS.filter((c) => c !== color)) } : { kind, color };
-      });
-      // Two Power ups can't be bought together, and overflow every number form there is.
-      if (rules.filter((r) => r.kind === "power").length > 1) continue;
+        return RULES[kind].pair ? { kind, color, with: rng.pick(COLORS.filter((c) => c !== color)), level: 1 + rng.int(4) } : { kind, color, level: 1 + rng.int(4) };
+      }).filter((rule, i, all) => all.findIndex((r) => r.kind === rule.kind && r.color === rule.color && r.with === rule.with) === i);
       const totals = { A: rng.int(40) - 5, B: rng.int(40) - 5, C: rng.int(40), D: rng.int(40) };
       const expr = buildFormula(rules);
       const real = evaluate(expr, totals);

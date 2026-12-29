@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addPlayer, emptySave, parseSaveFile, serializeSave } from "../save/schema";
 import { newGame } from "./game";
-import { adjustSkill, hiding, newLearner, recordTyping, recordWord } from "./learner";
+import { climb, easeOff, hiding, newLearner, recordTyping, recordWord } from "./learner";
 import { align, nearMiss, partOf } from "./match";
 import { buildResult, recordGame } from "./progress";
 import { listWords, PICTURE_WORDS, pluralOf } from "./words";
@@ -63,9 +63,10 @@ describe("learner", () => {
   });
   it("judges spelling by mistakes, never by speed", () => {
     const start = { ...newLearner(), skill: 3 };
-    expect(adjustSkill(start, 8, 0, 0).skill).toBeGreaterThan(3);
-    expect(adjustSkill(start, 8, 0, 3).skill).toBe(3);
-    expect(adjustSkill(start, 2, 6, 0).skill).toBeLessThan(3);
+    expect(climb(start, 3, 0, 0).skill).toBeGreaterThan(3);
+    expect(climb(start, 3, 1, 4).skill).toBeGreaterThan(climb(start, 3, 1, 0).skill);
+    expect(climb(start, 1, 1, 0).skill).toBeLessThan(climb(start, 3, 1, 0).skill);
+    expect(easeOff(start).skill).toBeLessThan(3);
     expect(recordTyping(start, 5, 10000)).toMatchObject({ skill: 3 });
     expect(recordTyping(start, 5, 10000).speed).toBeLessThan(start.speed);
   });

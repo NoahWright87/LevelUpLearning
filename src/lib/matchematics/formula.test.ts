@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { buildFormula, evaluate, toText, variable, type Rule, type Totals } from "./formula";
+import { buildFormula, evaluate, RULE_KINDS, RULES, toText, variable, type Expr, type Rule, type Totals } from "./formula";
 import { add, compare, div, format, fromLog, logOf, mul, pow, reaches } from "./num";
 
 const totals = (t: Partial<Totals>): Totals => ({ A: 0, B: 0, C: 0, D: 0, ...t });
 const C = variable("C");
-const power: Rule = { kind: "power", color: "C", with: "A" };
+const cube: Rule = { kind: "power", color: "A" };
+const times: Rule = { kind: "times", color: "A", with: "B" };
 const share: Rule = { kind: "share", color: "A", with: "B" };
 const double: Rule = { kind: "double", color: "A" };
 
 describe("substitution", () => {
   it("applies rules in order, as in the design notes", () => {
-    expect(toText(buildFormula([power, share, double], C))).toBe("C^(2 × A + B)");
-    expect(toText(buildFormula([power, double, share], C))).toBe("C^(2 × (A + B))");
+    expect(toText(buildFormula([cube, share, double], variable("A")))).toBe("(2 × A + B)^3");
+    expect(toText(buildFormula([cube, double, share], variable("A")))).toBe("(2 × (A + B))^3");
   });
 
   it("replaces a variable once, not inside its own replacement", () => {
@@ -29,8 +30,7 @@ describe("substitution", () => {
   it("merges like terms and factors", () => {
     const f = buildFormula([share, share, { kind: "share", color: "B", with: "A" }]);
     expect(toText(f)).toBe("A + 3 × (B + A) + C + D");
-    const times: Rule = { kind: "times", color: "A", with: "B" };
-    expect(toText(buildFormula([times, times], variable("A")))).toBe("A × B^2");
+    expect(toText(buildFormula([times, times], variable("A")))).toBe("A × (B + 1)^2");
   });
 
   it("never changes a value by tidying", () => {
@@ -42,14 +42,14 @@ describe("substitution", () => {
       for (const r of [...rules].reverse()) {
         const x = plain[r.color];
         const y = r.with ? plain[r.with] : 0;
-        plain[r.color] = r.kind === "share" ? x + y : r.kind === "double" ? 2 * x : r.kind === "times" ? x * y : r.kind === "square" ? x * x : x + 10;
+        plain[r.color] = r.kind === "share" ? x + y : r.kind === "double" ? 2 * x : r.kind === "times" ? x * (y + 1) : r.kind === "square" ? x * x : x + 5;
       }
       expect(evaluate(buildFormula(rules), { A: 3, B: 5, C: 2, D: 7 })).toEqual({ ok: true, value: plain.A + plain.B + plain.C + plain.D });
     }
   });
 
   it("tidies constants without changing the value", () => {
-    const f = buildFormula([double, { kind: "triple", color: "A" }], variable("A"));
+    const f = buildFormula([double, { kind: "double", color: "A", level: 2 }], variable("A"));
     expect(toText(f)).toBe("6 × A");
     const g = buildFormula([{ kind: "square", color: "A" }, { kind: "square", color: "A" }], variable("A"));
     expect(toText(g)).toBe("A^4");
@@ -59,22 +59,29 @@ describe("substitution", () => {
 describe("evaluating", () => {
   it("handles negatives", () => {
     expect(evaluate(buildFormula([]), totals({ A: 10, B: -14 }))).toEqual({ ok: true, value: -4 });
-    expect(evaluate(buildFormula([power], C), totals({ C: -2, A: 3 }))).toEqual({ ok: true, value: -8 });
+    expect(evaluate(buildFormula([cube], variable("A")), totals({ A: -2 }))).toEqual({ ok: true, value: -8 });
   });
 
-  it("says why a formula has no answer, and recovers", () => {
+  it("says why a formula has no answer", () => {
     const ratio = buildFormula([{ kind: "ratio", color: "A", with: "B" }], variable("A"));
-    expect(evaluate(ratio, totals({ A: 6 }))).toEqual({ ok: false, problem: "divide-by-zero" });
-    expect(evaluate(ratio, totals({ A: 6, B: 4 }))).toEqual({ ok: true, value: 9 });
-    const f = buildFormula([power], C);
-    expect(evaluate(f, totals({}))).toEqual({ ok: false, problem: "zero-to-zero" });
-    expect(evaluate(f, totals({ A: -1 }))).toEqual({ ok: false, problem: "divide-by-zero" });
-    expect(evaluate(f, totals({ A: 2 }))).toEqual({ ok: true, value: 0 });
+    expect(evaluate(ratio, totals({ A: 6 }))).toEqual({ ok: true, value: 60 });
+    expect(evaluate(ratio, totals({ A: 6, B: 4 }))).toEqual({ ok: true, value: 12 });
+    expect(evaluate(ratio, totals({ A: 6, B: -1 }))).toEqual({ ok: false, problem: "divide-by-zero" });
+    const tower: Expr = { t: "pow", base: C, exp: variable("A") };
+    expect(evaluate(tower, totals({}))).toEqual({ ok: false, problem: "zero-to-zero" });
+    expect(evaluate(tower, totals({ A: 2 }))).toEqual({ ok: true, value: 0 });
+    const result = evaluate(tower, totals({ C: 100, A: 1000 }));
+    expect(result.ok && format(result.value)).toBe("1e2,000");
   });
 
-  it("carries on past what a number can hold", () => {
-    const result = evaluate(buildFormula([power], C), totals({ C: 100, A: 1000 }));
-    expect(result.ok && format(result.value)).toBe("1e2,000");
+  it("never lets an upgrade spoil a move that matched only its color", () => {
+    for (const kind of RULE_KINDS) for (const level of [1, 2, 5]) {
+      const rule: Rule = RULES[kind].pair ? { kind, color: "A", with: "B", level } : { kind, color: "A", level };
+      const value = (r: Rule[]) => { const e = evaluate(buildFormula(r), totals({ A: 9 })); return e.ok ? (e.value as number) : NaN; };
+      expect(value([rule]), kind).toBeGreaterThanOrEqual(value([]));
+      const both = (r: Rule) => { const e = evaluate(buildFormula([r]), totals({ A: 9, B: 7 })); return e.ok ? (e.value as number) : NaN; };
+      expect(both({ ...rule, level: level + 1 }), `${kind} leveled up`).toBeGreaterThan(both(rule));
+    }
   });
 });
 

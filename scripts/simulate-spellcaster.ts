@@ -21,6 +21,9 @@ const middle = (list: number[]) => [...list].sort((a, b) => a - b)[Math.floor(li
 
 for (const [name, [speed, think, slip, more]] of Object.entries(BOTS)) {
   const games = Array.from({ length: GAMES }, () => ({ waves: [] as number[], minutes: [] as number[], skill: [] as number[] }));
+  /** Skill after so many words of the first game. */
+  const marks = [5, 10, 20, 40, 80];
+  const climbs = marks.map(() => [] as number[]);
   for (let n = 0; n < learners; n++) {
     const rng = new Rng(n * 7919 + 1);
     let learner = newLearner();
@@ -31,6 +34,7 @@ for (const [name, [speed, think, slip, more]] of Object.entries(BOTS)) {
       while (game.phase !== "over" && game.wave < 40) {
         game = tick(game, 50, rng).game;
         time += 50;
+        if (log === games[0]) marks.forEach((m, i) => { if (game.totals.words >= m && climbs[i].length === n) climbs[i].push(game.learner.skill); });
         if (spell && time >= spell.done) {
           if (game.foes.some((f) => f.id === spell!.id)) game = cast(game, spell.text, spell.ms).game;
           spell = null;
@@ -49,4 +53,5 @@ for (const [name, [speed, think, slip, more]] of Object.entries(BOTS)) {
     }
   }
   console.log(name.padEnd(9), games.map((g, i) => `game ${i + 1}: ${middle(g.waves)} waves, ${middle(g.minutes).toFixed(1)} min, skill ${middle(g.skill).toFixed(1)}`).join(" | "));
+  console.log(" ".repeat(9), "first game, skill after", marks.map((m, i) => `${m} words: ${climbs[i].length ? middle(climbs[i]).toFixed(1) : "–"}`).join(", "));
 }

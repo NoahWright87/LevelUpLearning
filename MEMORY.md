@@ -222,17 +222,22 @@ This file is the cross-chat handoff record for this repository. Keep it short an
 - Refills are finite draws: matched marbles go to a discard pile, reshuffled when the draw pile
   is empty. Bots found random refills play about the same, so the bag idea stayed.
 - No color may pass half the bag, refills avoid matches after 5 chains, and a chain stops at 12
-  with a reshuffle; together these end chain reactions. Only one Power up (A^B) at a time, as two
-  make power towers no target can catch.
-- **Tune with** `npx vite-node scripts/simulate-matchematics.ts [runs] [bot]`. At launch, median
-  rounds cleared: random play 5, best swap but random shopping 8, planned builds about 29.
-- Every third round has a twist: some negatives, three fewer moves, or one color counts as 1.
+  with a reshuffle; together these end chain reactions.
+- **Each move scores alone** and is added to the round's score (Noah's call, Dec 2026). Since most
+  moves match one color, pair upgrades use "+ 1", like A(B + 1), so a missing color never zeroes a move.
+- Upgrades have endless levels and slots can be bought (4, up to 8), so there's always something to
+  save for. No duplicates and no A^B: stacked exponents outran every target and made rounds one move long.
+- **Tune with** `npx vite-node scripts/simulate-matchematics.ts [runs] [bot]`. Add `free` to
+  see what each round could score, which targets are fitted to. Noah found the first version far too
+  easy and its rounds too short. Now, median rounds cleared: random play 2, best swap but random
+  shopping 3, planned builds 12, over 20 moves a round.
+- Every third round has a twist: some negatives, five fewer moves, or one color counts as 1.
 - Save version 5 adds `player.matchematics` (`run` in progress, `sessions` newest 500). A move is
   saved before its animation. A damaged run is dropped whole; targets are worked out from the
   round, so retuning them also affects runs in progress.
 - **The formula acts itself out** (Noah's ask: Balatro-style spectacle that shows how the math works).
   Matched marbles fly into their letters, then the formula (shown once: letters
-  holding small totals between moves, numbers during one) drops its zeros and solves one step at a time in PEMDAS
+  between moves, numbers during one) drops its zeros and solves one step at a time in PEMDAS
   order: + and − back up and crash, × and ÷ smush tall and thin then flatten out, an exponent
   hammers its base, and a number in front of parentheses lifts over them and melts in
   (distributing). The answer slams into the score, which only changes then. `solve.ts` decides the
@@ -255,6 +260,10 @@ This file is the cross-chat handoff record for this repository. Keep it short an
 - **Skill, speed and score are separate.** `skill` picks the words and moves only on spelling;
   `speed` (measured typing) only sets the monsters' pace, so slow typists get slower monsters, not
   easier words. Getting overrun never counts against a word.
+- **Difficulty moves with every spell** (Noah found the single letters mind-numbing). Monsters are
+  picked as they appear; clean spells climb, faster when quick or on a streak, and a misspelling
+  steps back half a level. A quick typist leaves letters in about five and is on the hardest words in a wave or
+  two. Being slow climbs less but never drops.
 - Each word goes from fully shown, to missing letters, to its picture alone; a miss brings letters
   back. Words with no picture show themselves first, then go blank, so they're never a guess.
 - The typed letters are the spell: they fly into the word, and wrong ones bounce off (`fx.ts`).
