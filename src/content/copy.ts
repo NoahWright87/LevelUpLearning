@@ -200,6 +200,11 @@ export const COPY = {
     },
     listsHeading: { author: "ai", text: "1. Pick word lists" },
     listsLink: { author: "ai", text: "Upload or download lists →" },
+    listSort: {
+      label: { author: "ai", text: "Sort word lists" },
+      original: { author: "ai", text: "Original order" },
+      name: { author: "ai", text: "Name (A–Z)" },
+    },
     noListsPicked: { author: "ai", text: "No lists picked yet" },
     difficultyHeading: { author: "ai", text: "2. Choose a difficulty" },
     customDifficulty: { author: "ai", text: "Custom: set it up yourself" },

@@ -32,6 +32,9 @@ This file is the cross-chat handoff record for this repository. Keep it short an
 - Scoring changed from the old app on purpose: **stars come from accuracy alone** (kid-friendly;
   94% on Intro got 1.5 stars the old way), and the difficulty multiplier feeds a separate
   **points** number instead. The old multiplier was negative on Intro (int.MaxValue hints); fixed.
+- List sorting in the spelling picker and list manager is display-only, defaults to original
+  order, and optionally sorts by name (natural, case-insensitive) within existing groups. It
+  never changes the saved list order, selection, or quiz word order.
 - Word list files and the save file are separate formats: a list file is for sharing lists;
   the save file (below) holds everything, including the lists people added.
 - List file format: `{ format: "level-up-learning.spelling-lists", version: 1, lists: [{ id,

@@ -12,10 +12,13 @@ import {
   parseQuickList,
   serializeLists,
   slugify,
+  sortSpellingLists,
   uniqueId,
   type SpellingList,
+  type SpellingListSortOrder,
 } from "@/lib/spelling/lists";
 import { useSpellingLists } from "./useSpellingLists";
+import ListSortSelect from "./ListSortSelect";
 import { COPY, fill } from "@/content/copy";
 import "./spelling.css";
 
@@ -74,6 +77,7 @@ function ListRow({ list, onDelete }: { list: SpellingList; onDelete?: () => void
 export default function ListManager() {
   const { builtIn, custom, takenIds, addLists, removeList } = useSpellingLists();
   const [notice, setNotice] = useState<Notice>(null);
+  const [listOrder, setListOrder] = useState<SpellingListSortOrder>("original");
   const [quickName, setQuickName] = useState("");
   const [quickGrade, setQuickGrade] = useState("");
   const [quickWords, setQuickWords] = useState("");
@@ -210,6 +214,8 @@ export default function ListManager() {
             </form>
           </section>
 
+          <ListSortSelect value={listOrder} onChange={setListOrder} />
+
           <section className="spelling-panel">
             <div className="spelling-panel__head">
               <Heading level={2}>{COPY.spellingLists.myListsHeading.text}</Heading>
@@ -221,7 +227,7 @@ export default function ListManager() {
             </div>
             {custom.length ? (
               <ul className="spelling-list-rows">
-                {custom.map((list) => (
+                {sortSpellingLists(custom, listOrder).map((list) => (
                   <ListRow key={list.id} list={list} onDelete={() => onDelete(list)} />
                 ))}
               </ul>
@@ -238,7 +244,7 @@ export default function ListManager() {
               </Button>
             </div>
             <ul className="spelling-list-rows">
-              {builtIn.map((list) => (
+              {sortSpellingLists(builtIn, listOrder).map((list) => (
                 <ListRow key={list.id} list={list} />
               ))}
             </ul>

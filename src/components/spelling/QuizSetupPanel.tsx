@@ -13,7 +13,7 @@ import {
   type DifficultyId,
   type DifficultySettings,
 } from "@/lib/spelling/difficulty";
-import type { SpellingList, SpellingWord } from "@/lib/spelling/lists";
+import { sortSpellingLists, type SpellingList, type SpellingListSortOrder, type SpellingWord } from "@/lib/spelling/lists";
 import { uniqueWords } from "@/lib/spelling/quiz";
 import { sayWordPrompt } from "@/lib/spelling/speech";
 import { DEFAULT_SETUP, loadSetup, saveSetup, type QuizSetup } from "@/lib/spelling/storage";
@@ -21,6 +21,7 @@ import PlayerPicker from "@/components/PlayerPicker";
 import { useSave } from "@/components/useSave";
 import { listBests } from "@/lib/save/spellingProgress";
 import { useSpellingLists } from "./useSpellingLists";
+import ListSortSelect from "./ListSortSelect";
 import { useVoices } from "./useVoices";
 import { COPY } from "@/content/copy";
 
@@ -94,6 +95,7 @@ export default function QuizSetupPanel({ onStart }: Props) {
   const { player } = useSave();
   const bests = useMemo(() => listBests(player), [player]);
   const [setup, setSetup] = useState<QuizSetup>(DEFAULT_SETUP);
+  const [listOrder, setListOrder] = useState<SpellingListSortOrder>("original");
 
   // Storage is browser-only, so the remembered setup arrives after the first render.
   useEffect(() => {
@@ -140,11 +142,12 @@ export default function QuizSetupPanel({ onStart }: Props) {
             {COPY.spelling.listsLink.text}
           </NextLink>
         </div>
+        <ListSortSelect value={listOrder} onChange={setListOrder} />
         <div className="spelling-groups">
           {groups.map((group) => (
             <fieldset key={group.title} className="spelling-group">
               <legend>{group.title}</legend>
-              {group.lists.map((list) => (
+              {sortSpellingLists(group.lists, listOrder).map((list) => (
                 <Checkbox
                   key={list.id}
                   label={`${list.name} (${list.words.length})${bests.has(list.id) ? ` ★ ${bests.get(list.id)!.stars}` : ""}`}
