@@ -67,7 +67,7 @@ export const COPY = {
       },
     },
     spelling: {
-      description: { author: "ai", text: "Hear a word, spell it, and level up as the words get tougher." },
+      description: { author: "ai", text: "Hear a word, spell it, and level up as the words get harder." },
     },
     math: {
       description: {
