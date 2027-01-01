@@ -39,6 +39,17 @@ describe("withPlaceholder", () => {
     expect(withPlaceholder("cake", "Your %% is ready.")).toBe("Your %% is ready.");
     expect(withPlaceholder("cake", "No match here.")).toBe("No match here.");
   });
+
+  it("marks whole words with non-ASCII letters", () => {
+    expect(withPlaceholder("café", "A Café!")).toBe("A %%!");
+    expect(withPlaceholder("élan", "With Élan.")).toBe("With %%.");
+    expect(withPlaceholder("星", "星星，星。")).toBe("星星，%%。");
+  });
+
+  it("doesn't split a word at an accented letter or combining mark", () => {
+    expect(withPlaceholder("caf", "café, then caf.")).toBe("café, then %%.");
+    expect(withPlaceholder("cafe", "cafe\u0301")).toBe("cafe\u0301");
+  });
 });
 
 describe("parseQuickList", () => {

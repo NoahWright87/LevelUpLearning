@@ -51,7 +51,10 @@ export function withPlaceholder(word: string, sentence: string): string {
   const trimmed = sentence.trim();
   if (!trimmed || trimmed.includes(PLACEHOLDER)) return trimmed;
   const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return trimmed.replace(new RegExp(`\\b${escaped}\\b`, "i"), PLACEHOLDER);
+  // A JavaScript \b splits "café" after the f. Combining marks belong to the word too.
+  const wordChars = String.raw`\p{L}\p{M}\p{N}_`;
+  const pattern = new RegExp(`(^|[^${wordChars}])${escaped}(?![${wordChars}])`, "iu");
+  return trimmed.replace(pattern, `$1${PLACEHOLDER}`);
 }
 
 export class ListFileError extends Error {}
